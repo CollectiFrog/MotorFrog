@@ -52,8 +52,8 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 - `loop()` : lit une commande série, puis appelle `runMotor()`
 - `runMotor()` : génère les impulsions STEP. À appeler en boucle, sinon le moteur s'arrête
 - Vitesse en micro-pas/s
-- `rampUp()` : rampe depuis `StepRamp` (10), +10 toutes les 5 ms. Lancée au boot et après **chaque** commande, même `?`. Commandes lues seulement après la rampe
-- Vague (dans `loop()`) : `(1-cos(inc))/2`, de `vitessBase` à `vitessBase * (1 - VaguePercent/100)` et retour, environ 3 s, puis pause 15 s. `p<0-100>` règle `VaguePercent`
+- `rampUp()` : 0,2 s à 150, puis +10 toutes les 5 ms. Ne pas repartir de 10 : ça bloque un moteur lancé. Lancée au boot et après chaque commande, sauf `?` et `p`. Commandes lues seulement après la rampe
+- Vague (dans `loop()`) : `(1-cos(inc))/2`, de `vitessBase` à `vitessBase * (1 - VaguePercent/100)` et retour, environ 3 s, puis pause 5 s. But : relancer le moteur s'il a décroché. `p<0-100>` règle `VaguePercent`
 - `v` accepte 10 à 2000
 - Ouvrir **ou fermer** le port série redémarre la carte : le moteur repart, même après `stop`
 
@@ -75,4 +75,5 @@ Refusé par l'utilisateur, ne pas reproposer : couper le courant à l'arrêt (EN
 
 Vérifié : compilation Mega, et simulation avr8js du même code compilé pour Uno.
 Testé sur le vrai moteur avec les pales, filmé à la webcam : `v800` pendant 24 s avec 2 vagues, sans saut visible. `v400`, `s`, `d`, `ccw` OK.
-Pas testé : raccrochage après un blocage à la main.
+Blocages provoqués par logiciel : 12/12 repartent seuls (détails : `docs/rapport-decrochage.md`, branche `tests-decrochage`).
+Pas testé : blocage à la main, chauffe.

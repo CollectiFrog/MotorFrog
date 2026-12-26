@@ -36,7 +36,7 @@ Port : `COM5`. Le moteur **démarre tout seul** au boot.
 
 ## 🌊 Vague
 
-Toutes les 15 s, la vitesse baisse puis remonte (3 s). Aide le moteur à raccrocher s'il a sauté.
+Toutes les 5 s, la vitesse baisse puis remonte (3 s). Aide le moteur à raccrocher s'il a sauté.
 
 ## 🧮 Vitesse
 

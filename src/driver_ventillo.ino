@@ -68,9 +68,11 @@ void printStatus() {
   Serial.println(microstepFactor);
 }
 
-// Démarre à StepRamp puis accélère jusqu'à target (pas/s)
+// Démarre à 150 (0,2 s) puis accélère jusqu'à target (pas/s)
 void rampUp(int target) {
-  stepsPerSecond = StepRamp;
+  stepsPerSecond = min(target, 150); // assez lent pour raccrocher, assez vite pour ne pas secouer
+  unsigned long t0 = millis();
+  while (millis() - t0 < 200) runMotor();
   
   while ((int)stepsPerSecond < target) {
     stepsPerSecond += StepRamp;
@@ -164,8 +166,10 @@ void loop() {
   if (Serial.available() > 0) {
     String incoming = Serial.readStringUntil('\n');
     handleCommand(incoming);
-    rampUp(vitessBase);
-    inc = 0; // la vague repart du début
+    if (incoming[0] != '?' && incoming[0] != 'p') { // ? et p ne touchent pas au moteur
+      rampUp(vitessBase);
+      inc = 0; // la vague repart du début
+    }
   }
   
   
@@ -176,7 +180,7 @@ void loop() {
     inc += 0.01;
     stepsPerSecond = vitessBase - (1-cos(inc))/2 * (vitessBase*VaguePercent/100);
     while (millis() - t < StepRampDelayMs) runMotor(); // delay, mais le moteur tourne
-    if (inc > TWO_PI) { inc = 0; NextWave = t + 15000; } // vague finie, pause 15 s
+    if (inc > TWO_PI) { inc = 0; NextWave = t + 5000; } // vague finie, pause 5 s
   }
   
 
