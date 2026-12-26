@@ -17,7 +17,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 
 ### 🤖 Autonome
 - Boucle : modifier → compiler → téléverser → tester par le port série → corriger → recommencer
-- Téléversement permis sans demander. Le moteur démarre au boot
+- Téléversement permis sans demander. Le moteur attend `d` au boot
 - Un commit par changement, message clair. Partir d'un git propre, dans une branche dédiée
 - S'arrêter et demander si : câblage à changer, chauffe ou bruit anormal signalé, même échec 3 fois
 - Ce que le port série ne montre pas (rotation, vibration, chaleur) : demander à l'utilisateur, ne pas supposer
@@ -34,7 +34,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 - README : français, style TDAH, texte minimal
 - Téléversement : mode Autonome seulement, ou accord explicite
 - **Diff minimal** : l'utilisateur veut continuer à comprendre son code. Garder sa structure, pas de refactor, le moins de lignes possible
-- Git : branche `master`, premier commit = firmware d'origine
+- Git : `master` = code de l'utilisateur (premier commit = firmware d'origine), `vague` = développement en cours
 
 ## Faits A3967
 | MS1 | MS2 | Pas |
@@ -49,13 +49,17 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 - Source : https://www.schmalzhaus.com/EasyDriver/
 
 ## Fonctionnement
-- `loop()` : lit une commande série, puis appelle `runMotor()`
+- Rien ne bloque : `loop()` lit l'UART, appelle `ramp()` et `wave()` toutes les `TICK_MS` (5 ms), et `runMotor()` à chaque tour
 - `runMotor()` : génère les impulsions STEP. À appeler en boucle, sinon le moteur s'arrête
-- Vitesse en micro-pas/s
-- `rampUp()` : 0,2 s à 150, puis +10 toutes les 5 ms. Ne pas repartir de 10 : ça bloque un moteur lancé. Lancée au boot et après chaque commande, sauf `?` et `p`. Commandes lues seulement après la rampe
-- Vague (dans `loop()`) : `(1-cos(inc))/2`, de `vitessBase` à `vitessBase * (1 - VaguePercent/100)` et retour, environ 3 s, puis pause 5 s. But : relancer le moteur s'il a décroché. `p<0-100>` règle `VaguePercent`
-- `v` accepte 10 à 2000
-- Ouvrir **ou fermer** le port série redémarre la carte : le moteur repart, même après `stop`
+- Vitesse en micro-pas/s. `vitessCible` et `vitessBase` sont signées (négatif = anti-horaire), `stepsPerSecond` est toujours positive
+- `ramp()` : rapproche `vitessBase` de `vitessCible` de `RAMP_STEP` (10) par tick, depuis la vitesse actuelle. Ne jamais faire chuter la vitesse d'un coup : ça bloque un moteur lancé. Un changement de sens passe par 0
+- `wave()` : `(1-cos)/2`, baisse la vitesse de `waveAmp` puis remonte, environ 3 s. But : relancer le moteur s'il a décroché. 80 % marche, 20 % ne relance rien
+- `setChannel(n, x)` : applique un canal de 0 à 255. Appelé par l'UART (`c1 104`), et plus tard par le DMX
+  - `c1` : 0-9 arrêt, 10-127 horaire, 128-137 arrêt, 138-255 anti-horaire. 0 = arrêt à cause du blackout DMX
+  - `c2` : 0-9 pas de vague, 10 = pause de 10 min, 255 = non-stop (courbe au cube)
+  - `c3` : amplitude de la vague, 0 à 100 %
+- Au boot : `motorEnabled = false`, le moteur attend `d`. `s` : arrêt immédiat, puis `d` repart de 0
+- Ouvrir **ou fermer** le port série redémarre la carte, donc arrête le moteur
 
 ## Audit 2026-12-26
 
@@ -65,15 +69,14 @@ Corrigé :
 3. Frappe lente dans le moniteur : figeait le moteur. Réglé par `monitor_filters = send_on_enter` dans `platformio.ini`, sans toucher au code
 
 Connu, laissé tel quel :
-- Vitesse réelle trop basse en simulation : `v1000` environ 930, `v5000` environ 3900, `v10000` environ 7300 à 8300
-- `v65546` accepté comme `v10` (int 16 bits)
-- Message d'erreur : dit « entre 1 et 10000 », la vraie plage est 10 à 2000
-- L'aide cite `r` (en commentaire dans le code) et oublie `p`
-- Le moteur démarre seul au boot
+- Vitesse réelle un peu trop basse : 800 demandés, environ 780 mesurés à la webcam
+- Le bloc `r` en commentaire appelle `rampUp()`, qui n'existe plus
+- L'en-tête du fichier dit Mega 1280, la carte est une 2560
 
 Refusé par l'utilisateur, ne pas reproposer : couper le courant à l'arrêt (ENABLE), ralentir avant `stop`.
 
 Vérifié : compilation Mega, et simulation avr8js du même code compilé pour Uno.
-Testé sur le vrai moteur avec les pales, filmé à la webcam : `v800` pendant 24 s avec 2 vagues, sans saut visible. `v400`, `s`, `d`, `ccw` OK.
+Avant les canaux, testé sur le vrai moteur avec les pales, filmé à la webcam : `v800` pendant 24 s avec 2 vagues, sans saut visible. `v400`, `s`, `d`, `ccw` OK.
 Blocages provoqués par logiciel : 12/12 repartent seuls (détails : `docs/rapport-decrochage.md`, branche `tests-decrochage`).
+Version avec canaux `c1`/`c2`/`c3` et `ramp()` : pas testée par l'agent.
 Pas testé : blocage à la main, chauffe.
