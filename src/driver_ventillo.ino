@@ -98,7 +98,6 @@ void handleCommand(String cmd) {
     Serial.println(F("OK -> Moteur arrete"));
   } else if (cmd == "start" || cmd == "d") {
     motorEnabled = true;
-    rampUp(vitessBase);
     Serial.println(F("OK -> Moteur demarre"));
   // } else if (cmd == "r") {
   //   // Reset : arrêt, pause, puis rampe jusqu'à la dernière vitesse
@@ -111,7 +110,7 @@ void handleCommand(String cmd) {
     int val = cmd.substring(1).toInt();
     if (val >= StepRamp && val <= 2000.0) {
       vitessBase = val;
-      stepsPerSecond = vitessBase - (sin(inc+=0.01)+1)/2 * (vitessBase*VaguePercent/100);
+      stepsPerSecond = vitessBase;
 
       Serial.print(F("OK -> Nouvelle vitesse : "));
       Serial.print(stepsPerSecond, 1);
@@ -165,7 +164,8 @@ void loop() {
   if (Serial.available() > 0) {
     String incoming = Serial.readStringUntil('\n');
     handleCommand(incoming);
-    rampUp(stepsPerSecond);
+    rampUp(vitessBase);
+    inc = 0; // la vague repart du début
   }
   
   
@@ -173,10 +173,10 @@ void loop() {
   static unsigned long NextWave = 0;
 
   if (t > NextWave){
-    static float incMem = inc;
-    stepsPerSecond = vitessBase - (sin(inc+=0.01)+1)/2 * (vitessBase*VaguePercent/100);
+    inc += 0.01;
+    stepsPerSecond = vitessBase - (1-cos(inc))/2 * (vitessBase*VaguePercent/100);
     while (millis() - t < StepRampDelayMs) runMotor(); // delay, mais le moteur tourne
-    if (inc - incMem > M_PI) NextWave = t + 15000; // every 15s
+    if (inc > TWO_PI) { inc = 0; NextWave = t + 15000; } // vague finie, pause 15 s
   }
   
 
