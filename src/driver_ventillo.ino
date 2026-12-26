@@ -1,8 +1,15 @@
+#include <limits.h>
+#include <math.h>
+
 // Broches selon votre câblage
 const int PIN_STEP = 2;
 const int PIN_DIR  = 3;
 const int PIN_MS1  = 4;
 const int PIN_MS2  = 5;
+
+// const float vitessVarMax = 1.57;
+// const float vitessVarMin = -1.57;
+// const float vitessVarStep = 0.001;
 
 // Paramètres moteur
 // Par défaut sur EasyDriver/A3967 : 1/8 de pas (MS1=HIGH, MS2=HIGH)
@@ -10,7 +17,15 @@ const int PIN_MS2  = 5;
 int microstepFactor = 1;
 bool motorEnabled = true;
 bool dirClockwise = true;
-float stepsPerSecond = 100.0; // Vitesse initiale en pas/seconde
+float vitessBase = 800.0;
+// float vitessVar = vitessVarMin;
+bool vitessUp = true;
+float stepsPerSecond = 500.0; // Vitesse initiale en pas/seconde
+float StepRamp = 10; // Pas de variation de vitesse (en nb de pas/ms) lors d'un changement de vitesse
+float StepRampDelayMs = 5; // Délai entre chaque incrémentation de vitesse (en ms)
+int VaguePercent = 80;
+float inc = 0;
+
 
 unsigned long lastStepMicros = 0;
 bool stepPinState = LOW;
@@ -53,6 +68,17 @@ void printStatus() {
   Serial.println(microstepFactor);
 }
 
+// Démarre à StepRamp puis accélère jusqu'à target (pas/s)
+void rampUp(int target) {
+  stepsPerSecond = StepRamp;
+  
+  while ((int)stepsPerSecond < target) {
+    stepsPerSecond += StepRamp;
+    unsigned long t = millis();
+    while (millis() - t < StepRampDelayMs) runMotor(); // delay, mais le moteur tourne
+  }
+}
+
 void handleCommand(String cmd) {
   cmd.trim();
   cmd.toLowerCase();
@@ -66,32 +92,38 @@ void handleCommand(String cmd) {
     dirClockwise = false;
     digitalWrite(PIN_DIR, LOW);
     Serial.println(F("OK -> Sens anti-horaire (CCW)"));
-  } else if (cmd == "stop") {
+  } else if (cmd == "stop" || cmd == "s") {
     motorEnabled = false;
     digitalWrite(PIN_STEP, LOW);
     Serial.println(F("OK -> Moteur arrete"));
-  } else if (cmd == "start" || cmd == "go") {
+  } else if (cmd == "start" || cmd == "d") {
     motorEnabled = true;
-    lastStepMicros = micros();
+    rampUp(vitessBase);
     Serial.println(F("OK -> Moteur demarre"));
+  // } else if (cmd == "r") {
+  //   // Reset : arrêt, pause, puis rampe jusqu'à la dernière vitesse
+  //   motorEnabled = false;
+  //   delay(10); // laisse les pales s'arrêter
+  //   rampUp(vitessBase);
+  //   Serial.println(F("OK -> Reset, rampe terminee"));
   } else if (cmd.startsWith("v")) {
     // Exemple : v800 pour 800 pas/seconde
     int val = cmd.substring(1).toInt();
-    if (val >= 10.0 && val <= 10000.0 && !(val%10)) {
-      motorEnabled = true;
-      stepsPerSecond = 10.0;
-
-      while ((int)stepsPerSecond != val) {
-        stepsPerSecond += 10.0;
-        unsigned long t = millis();
-        while (millis() - t < 2) runMotor(); // delay(2), mais le moteur tourne
-      }
+    if (val >= StepRamp && val <= 2000.0) {
+      vitessBase = val;
+      stepsPerSecond = vitessBase - (sin(inc+=0.01)+1)/2 * (vitessBase*VaguePercent/100);
 
       Serial.print(F("OK -> Nouvelle vitesse : "));
       Serial.print(stepsPerSecond, 1);
       Serial.println(F(" pas/s"));
     } else {
       Serial.println(F("Erreur : vitesse entre 1 et 10000 pas/s (ex: v500) et multiple de 10"));
+    }
+    
+  } else if (cmd.startsWith("p")) { // VaguePercent
+    int val = cmd.substring(1).toInt();
+    if (val >= 0 && val <= 100) {
+      VaguePercent = val;
     }
   } else if (cmd.startsWith("m")) {
     // Exemple : m1, m2, m4, m8
@@ -106,7 +138,7 @@ void handleCommand(String cmd) {
   } else if (cmd == "status" || cmd == "?") {
     printStatus();
   } else {
-    Serial.println(F("Commandes : cw / ccw | stop / start | v<pas_par_sec> (ex: v600) | m<1|2|4|8> | status"));
+    Serial.println(F("Commandes : cw / ccw | stop / start | r (reset + rampe) | v<pas_par_sec> (ex: v600) | m<1|2|4|8> | status"));
   }
 }
 
@@ -125,6 +157,7 @@ void setup() {
   Serial.println(F("=== Controle Moteur A3967 pret ==="));
   Serial.println(F("Commandes : cw, ccw, stop, start, v500, m8, status"));
   printStatus();
+  rampUp(vitessBase);
 }
 
 void loop() {
@@ -132,7 +165,37 @@ void loop() {
   if (Serial.available() > 0) {
     String incoming = Serial.readStringUntil('\n');
     handleCommand(incoming);
+    rampUp(stepsPerSecond);
   }
+  
+  
+  unsigned long t = millis();
+  static unsigned long NextWave = 0;
+
+  if (t > NextWave){
+    static float incMem = inc;
+    stepsPerSecond = vitessBase - (sin(inc+=0.01)+1)/2 * (vitessBase*VaguePercent/100);
+    while (millis() - t < StepRampDelayMs) runMotor(); // delay, mais le moteur tourne
+    if (inc - incMem > M_PI) NextWave = t + 15000; // every 15s
+  }
+  
+
+  // if (vitessUp) {
+  //   if (vitessVar < vitessVarMax) {
+  //     stepsPerSecond = vitessBase + sin(vitessVar) * (vitessBase/4);
+  //     vitessVar += vitessVarStep;
+  //   } else {
+  //     vitessUp = !vitessUp;
+  //   }
+  // } else {
+    
+  //   if (vitessVar > vitessVarMin) {
+  //     stepsPerSecond = vitessBase + sin(vitessVar) * (vitessBase/4);
+  //     vitessVar -= vitessVarStep;
+  //   } else {
+  //     vitessUp = !vitessUp;
+  //   }
+  // }
 
   runMotor();
 }
