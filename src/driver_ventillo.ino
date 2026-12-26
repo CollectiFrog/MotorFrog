@@ -5,7 +5,7 @@ const int PIN_MS1  = 4;
 const int PIN_MS2  = 5;
 
 // Paramètres moteur
-// Par défaut sur EasyDriver/A3967 : 1/8 de pas (MS1=LOW, MS2=LOW)
+// Par défaut sur EasyDriver/A3967 : 1/8 de pas (MS1=HIGH, MS2=HIGH)
 // Pour un NEMA 17 standard (200 pas/tour) en 1/8 de pas : 1600 pas/tour
 int microstepFactor = 1;
 bool motorEnabled = true;
@@ -19,24 +19,24 @@ void setMicrostepping(int mode) {
   // Modes supportés par l'A3967 : 1 (plein pas), 2 (1/2), 4 (1/4), 8 (1/8)
   switch (mode) {
     case 1:
-      digitalWrite(PIN_MS1, HIGH);
-      digitalWrite(PIN_MS2, HIGH);
+      digitalWrite(PIN_MS1, LOW);
+      digitalWrite(PIN_MS2, LOW);
       microstepFactor = 1;
       break;
     case 2:
-      digitalWrite(PIN_MS1, LOW);
-      digitalWrite(PIN_MS2, HIGH);
+      digitalWrite(PIN_MS1, HIGH);
+      digitalWrite(PIN_MS2, LOW);
       microstepFactor = 2;
       break;
     case 4:
-      digitalWrite(PIN_MS1, HIGH);
-      digitalWrite(PIN_MS2, LOW);
+      digitalWrite(PIN_MS1, LOW);
+      digitalWrite(PIN_MS2, HIGH);
       microstepFactor = 4;
       break;
     case 8:
     default:
-      digitalWrite(PIN_MS1, LOW);
-      digitalWrite(PIN_MS2, LOW);
+      digitalWrite(PIN_MS1, HIGH);
+      digitalWrite(PIN_MS2, HIGH);
       microstepFactor = 8;
       break;
   }
@@ -83,7 +83,8 @@ void handleCommand(String cmd) {
 
       while ((int)stepsPerSecond != val) {
         stepsPerSecond += 10.0;
-        delay(2);
+        unsigned long t = millis();
+        while (millis() - t < 2) runMotor(); // delay(2), mais le moteur tourne
       }
 
       Serial.print(F("OK -> Nouvelle vitesse : "));
@@ -119,7 +120,7 @@ void setup() {
 
   digitalWrite(PIN_STEP, LOW);
   digitalWrite(PIN_DIR, dirClockwise ? HIGH : LOW);
-  setMicrostepping(1); // 1/8 par defaut -> non 1 c nul 8 
+  setMicrostepping(8); // 1/8 par defaut
 
   Serial.println(F("=== Controle Moteur A3967 pret ==="));
   Serial.println(F("Commandes : cw, ccw, stop, start, v500, m8, status"));
@@ -133,6 +134,10 @@ void loop() {
     handleCommand(incoming);
   }
 
+  runMotor();
+}
+
+void runMotor() {
   // Generation des impulsions STEP sans bloquer la reception serie
   if (motorEnabled && stepsPerSecond > 0.0) {
     unsigned long halfPeriodMicros = (unsigned long)(500000.0 / stepsPerSecond);
