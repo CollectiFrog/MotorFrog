@@ -29,7 +29,7 @@ Port : `COM5`. Le moteur est **à l'arrêt** au boot : tape `d`.
 |---|---|
 | `d` / `s` | marche / arrêt (ou `start` / `stop`) |
 | `c1 104` | vitesse et sens |
-| `c2 205` | pause entre deux vagues |
+| `c2 103` | pause entre deux vagues |
 | `c3 204` | profondeur de la vague |
 | `cw` / `ccw` | change le sens, garde la vitesse |
 | `m8` | micro-pas (1, 2, 4, 8) |
@@ -44,23 +44,29 @@ Port : `COM5`. Le moteur est **à l'arrêt** au boot : tape `d`.
 | 128 à 137 | arrêt |
 | 138 à 255 | anti-horaire, lent → rapide |
 
-| `c2` | Pause entre deux vagues |
+| `c2` | Vagues |
 |---|---|
-| 0 à 9 | pas de vague |
-| 10 | 10 min |
-| 128 | 1 min 24 |
-| 205 | 5 s |
-| 255 | non-stop |
+| 0 à 9 | aucune |
+| 10 à 127 | régulières, rares → non-stop |
+| 128 à 137 | aucune |
+| 138 à 255 | **aléatoires**, rares → fréquentes |
+
+| Régulier | Pause | Aléatoire | Pause |
+|---|---|---|---|
+| `c2 10` | 10 min | `c2 138` | 0 à 20 min |
+| `c2 70` | 1 min 10 | `c2 198` | 0 à 2 min 30 |
+| `c2 103` | 5 s | `c2 228` | 0 à 20 s |
+| `c2 127` | non-stop | `c2 255` | 0 à 6 s |
 
 `c3` : profondeur de la vague, 0 = 0 %, 204 = 80 %, 255 = 100 %.
 
-Au démarrage : `c1 104`, `c2 205`, `c3 204`.
+Au démarrage : `c1 104`, `c2 103`, `c3 204`.
 
 ## 🌊 Vague
 
 La vitesse baisse puis remonte (3 s). Relance le moteur s'il s'est bloqué.
 
-⚠️ Garde `c3` à 204 ou plus : à 20 %, la vague ne relance rien.
+⚠️ Pour que ça relance vite : `c3` à 204 ou plus, et `c2` entre 103 et 127, ou à 228 et plus.
 
 ## 🧮 Vitesse
 
@@ -76,7 +82,7 @@ Moteur 200 pas/tour, en `m8` :
 ## 🆘 Souci ?
 
 - **Vibre sans tourner** → baisse la vitesse (`c1`), reste en `m8`
-- **Se bloque et ne repart pas** → il faut une vague : `c2 205` et `c3 204`
+- **Se bloque et ne repart pas** → il faut une vague : `c2 103` et `c3 204`
 - **Chauffe à l'arrêt** → normal, `stop` ne coupe pas le courant
 - **S'arrête quand on ouvre ou ferme le moniteur** → normal, ça redémarre la carte. Retape `d`
 - **Pas de réponse** → 115200 bauds + touche Entrée

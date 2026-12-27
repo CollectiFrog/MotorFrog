@@ -58,7 +58,8 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 - `wave()` : `(1-cos)/2`, baisse la vitesse de `waveAmp` puis remonte, environ 3 s. But : relancer le moteur s'il a décroché. 80 % marche, 20 % ne relance rien
 - `setChannel(n, x)` : applique un canal de 0 à 255. Appelé par l'UART (`c1 104`), et plus tard par le DMX
   - `c1` : 0-9 arrêt, 10-127 horaire, 128-137 arrêt, 138-255 anti-horaire. 0 = arrêt à cause du blackout DMX
-  - `c2` : 0-9 pas de vague, 10 = pause de 10 min, 255 = non-stop (courbe au cube)
+  - `c2` : 0-9 pas de vague, 10-127 régulier (pause de 10 min → non-stop), 128-137 pas de vague, 138-255 aléatoire (pause moyenne de 10 min → 3 s). Courbe au cube
+  - Aléatoire : pause = moyenne x `hasard` (0 à 2). `hasard` est tiré une seule fois, à la fin de chaque vague : `wave()` passe 200 fois par seconde, un tirage à chaque passage lancerait la vague presque tout de suite
   - `c3` : amplitude de la vague, 0 à 100 %
 - Au boot : `motorEnabled = false`, le moteur attend `d`. `s` : arrêt immédiat, puis `d` repart de 0
 - Ouvrir **ou fermer** le port série redémarre la carte, donc arrête le moteur
@@ -80,5 +81,11 @@ Refusé par l'utilisateur, ne pas reproposer : couper le courant à l'arrêt (EN
 Vérifié : compilation Mega, et simulation avr8js du même code compilé pour Uno.
 Avant les canaux, testé sur le vrai moteur avec les pales, filmé à la webcam : `v800` pendant 24 s avec 2 vagues, sans saut visible. `v400`, `s`, `d`, `ccw` OK.
 Blocages provoqués par logiciel : 12/12 repartent seuls (détails : `docs/rapport-decrochage.md`, branche `tests-decrochage`).
-Version avec canaux `c1`/`c2`/`c3`, `ramp()` et Timer1 : ni compilée ni testée par l'agent.
-Pas testé : blocage à la main, chauffe.
+Version avec canaux `c1`/`c2`/`c3`, `ramp()` et Timer1 (`e824f20`), testée par l'utilisateur le 2026-12-27 avec les pales :
+- Beaucoup plus stable, ne saute plus de pas, même à pleine vitesse
+- Si quelqu'un fait sauter le moteur, la vague le relance : garder la vague
+
+Mode aléatoire de `c2` : ni compilé ni testé.
+
+Cause probable des sauts d'avant : pas en retard (sans interruption) et rampe brutale, avec peu de marge à cause des pales. Part de chacun non mesurée.
+Pas testé : chauffe.

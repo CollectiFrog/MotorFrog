@@ -27,11 +27,12 @@ const int PIN_MS2 = 5;  ///< Deuxième broche de réglage des micro-pas.
 /** @name Réglages des canaux c1, c2, c3 (0 à 255)
  *  @{ */
 #define CTRL_OFF_MAX 9          ///< 0 à 9 : arrêt (c1) / pas de vague (c2).
-#define CTRL_CW_MAX 127         ///< c1 : fin du sens horaire.
-#define CTRL_STOP_MAX 137       ///< c1 : fin de la zone d'arrêt du milieu (au dessus : anti-horaire).
+#define CTRL_LOW_MAX 127        ///< Fin de la moitié basse : horaire (c1) / régulier (c2).
+#define CTRL_MID_MAX 137        ///< Fin de la zone d'arrêt du milieu (au dessus : anti-horaire / aléatoire).
 #define SPEED_MAX 1000          ///< Vitesse maximale en pas/s, pour c1 = 127 ou 255.
 #define SPEED_MIN 16            ///< En dessous, le moteur est à l'arrêt (limite du Timer1).
-#define WAVE_PAUSE_MAX 600000.0 ///< Pause maximale de vague en ms (10 min), pour c2 = 10.
+#define WAVE_PAUSE_MAX 600000.0 ///< Pause la plus longue entre deux vagues en ms (10 min), pour c2 = 10 ou 138.
+#define WAVE_RANDOM_MIN 3000.0  ///< Pause moyenne la plus courte en aléatoire, en ms, pour c2 = 255.
 /** @} */
 
 /** @name Réglages de la rampe et de la vague
@@ -47,6 +48,7 @@ bool motorEnabled = false;
 float vitessCible = 0;      // Vitesse demandée par c1 (négative = anti-horaire)
 float vitessBase = 0;       // Vitesse actuelle sans la vague (négative = anti-horaire)
 float wavePause = -1;       // Pause entre deux vagues en ms (-1 = pas de vague)
+bool waveRandom = false;    // Si vrai, wavePause est une moyenne et la pause est tirée au sort
 float waveAmp = 0;          // Amplitude de la vague (0.0 à 1.0)
 
 // ===== FCT MOTEUR =====
@@ -113,15 +115,18 @@ float wave()
 {
   static float WaveIncr = 0;         // Position dans la vague (0 à 2 pi, 0 = en pause)
   static unsigned long lastWave = 0; // Fin de la dernière vague
+  static float hasard = 1;           // Entre 0 et 2, tiré une seule fois par pause
 
   // Si le temps a dépassé l'heure de la prochaine vague, la pause est finie
-  bool enPause = wavePause < 0 || millis() - lastWave < wavePause;
+  float pause = waveRandom ? wavePause * hasard : wavePause;
+  bool enPause = wavePause < 0 || millis() - lastWave < pause;
   if (WaveIncr > 0 || !enPause) // une vague commencée va jusqu'au bout
     WaveIncr += WAVE_STEP;
   if (WaveIncr > TWO_PI)
   {
     WaveIncr = 0;
     lastWave = millis();
+    hasard = random(0, 201) / 100.0;
   }
   return abs(vitessBase) * (1 - (1 - cos(WaveIncr)) / 2 * waveAmp);
 }
@@ -137,24 +142,30 @@ int ctrlToSpeed(int x)
 {
   if (x <= CTRL_OFF_MAX)
     return 0;
-  if (x <= CTRL_CW_MAX)
-    return map(x, CTRL_OFF_MAX, CTRL_CW_MAX, 0, SPEED_MAX);
-  if (x <= CTRL_STOP_MAX)
+  if (x <= CTRL_LOW_MAX)
+    return map(x, CTRL_OFF_MAX, CTRL_LOW_MAX, 0, SPEED_MAX);
+  if (x <= CTRL_MID_MAX)
     return 0;
-  return map(x, CTRL_STOP_MAX, 255, 0, -SPEED_MAX);
+  return map(x, CTRL_MID_MAX, 255, 0, -SPEED_MAX);
 }
 
 /**
  * @brief Convertit la valeur du canal c2 en pause entre vagues.
  * @param x Valeur DMX comprise entre 0 et 255.
- * @return Pause en ms, -1 pour aucune vague ou 0 pour un fonctionnement continu.
+ * @param[out] aleatoire Mis à vrai si la pause doit être tirée au sort.
+ * @return Pause en ms (moyenne si aléatoire), -1 pour aucune vague ou 0 pour un fonctionnement continu.
  */
-float ctrlToWavePause(int x)
+float ctrlToWavePause(int x, bool &aleatoire)
 {
-  if (x <= CTRL_OFF_MAX)
+  aleatoire = x > CTRL_MID_MAX;
+  if (x <= CTRL_OFF_MAX || (x > CTRL_LOW_MAX && x <= CTRL_MID_MAX))
     return -1;
-  float r = (255 - x) / (float)(255 - CTRL_OFF_MAX - 1);
-  return WAVE_PAUSE_MAX * r * r * r; // cube : plus de finesse sur les pauses courtes
+
+  int debut = aleatoire ? CTRL_MID_MAX + 1 : CTRL_OFF_MAX + 1;
+  int fin = aleatoire ? 255 : CTRL_LOW_MAX;
+  float r = (fin - x) / (float)(fin - debut); // 1 = rare, 0 = fréquent
+  float pause = WAVE_PAUSE_MAX * r * r * r;   // cube : plus de finesse sur les pauses courtes
+  return aleatoire ? pause + WAVE_RANDOM_MIN : pause;
 }
 
 /**
@@ -178,7 +189,7 @@ void setChannel(int n, int x)
   if (n == 1)
     vitessCible = ctrlToSpeed(x);
   if (n == 2)
-    wavePause = ctrlToWavePause(x);
+    wavePause = ctrlToWavePause(x, waveRandom);
   if (n == 3)
     waveAmp = ctrlToWaveAmp(x);
 }
@@ -279,6 +290,7 @@ void setup()
   digitalWrite(PIN_STEP, LOW);
   digitalWrite(PIN_DIR, HIGH);
   setMicrostepping(8); // 1/8 par defaut
+  randomSeed(analogRead(A0)); // A0 non branchée : hasard différent à chaque démarrage
 
   // Timer1 : compte jusqu'à OCR1A, 1 tick = 0,5 µs
   TCCR1A = 0;
@@ -288,11 +300,11 @@ void setup()
   TCCR1B = bit(WGM13) | bit(WGM12) | bit(CS11);
 
   Serial.println(F("=== Controle Moteur A3967 pret ==="));
-  Serial.println(F("Commandes : c1 104, c2 205, c3 204, cw, ccw, stop, start, m8, status"));
+  Serial.println(F("Commandes : c1 104, c2 103, c3 204, cw, ccw, stop, start, m8, status"));
 
   // Valeurs au démarrage (le moteur attend "start")
   setChannel(1, 104); // 805 pas/s, sens horaire
-  setChannel(2, 205); // une vague toutes les 5 s
+  setChannel(2, 103); // une vague toutes les 5 s, régulière
   setChannel(3, 204); // amplitude 80 %
   printStatus();
 }
