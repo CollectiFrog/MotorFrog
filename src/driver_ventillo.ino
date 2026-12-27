@@ -22,7 +22,7 @@ const int PIN_MS1 = 4;  ///< Première broche de réglage des micro-pas.
 const int PIN_MS2 = 5;  ///< Deuxième broche de réglage des micro-pas.
 /** @} */
 
-// ===== RÉGLAGES =====      tous les define
+// ===== RÉGLAGES =====
 
 /** @name Réglages des canaux c1, c2, c3 (0 à 255)
  *  @{ */
@@ -30,6 +30,7 @@ const int PIN_MS2 = 5;  ///< Deuxième broche de réglage des micro-pas.
 #define CTRL_CW_MAX 127         ///< c1 : fin du sens horaire.
 #define CTRL_STOP_MAX 137       ///< c1 : fin de la zone d'arrêt du milieu (au dessus : anti-horaire).
 #define SPEED_MAX 1000          ///< Vitesse maximale en pas/s, pour c1 = 127 ou 255.
+#define SPEED_MIN 16            ///< En dessous, le moteur est à l'arrêt (limite du Timer1).
 #define WAVE_PAUSE_MAX 600000.0 ///< Pause maximale de vague en ms (10 min), pour c2 = 10.
 /** @} */
 
@@ -40,20 +41,13 @@ const int PIN_MS2 = 5;  ///< Deuxième broche de réglage des micro-pas.
 #define WAVE_STEP 0.01 ///< Avance de la vague à chaque tick (environ 3 s par vague).
 /** @} */
 
-// ===== ÉTAT =====          variables
+// ===== ÉTAT ===== 
 int microstepFactor = 1;
 bool motorEnabled = false;
-bool dirClockwise = true;   // Sens réel, mis à jour par ramp()
 float vitessCible = 0;      // Vitesse demandée par c1 (négative = anti-horaire)
 float vitessBase = 0;       // Vitesse actuelle sans la vague (négative = anti-horaire)
-float stepsPerSecond = 0;   // Vitesse envoyée au moteur, vague comprise (toujours positive)
 float wavePause = -1;       // Pause entre deux vagues en ms (-1 = pas de vague)
 float waveAmp = 0;          // Amplitude de la vague (0.0 à 1.0)
-float WaveIncr = 0;         // Position dans la vague (0 à 2 pi, 0 = en pause)
-unsigned long lastWave = 0; // Fin de la dernière vague
-
-unsigned long lastStepMicros = 0;
-bool stepPinState = LOW;
 
 // ===== FCT MOTEUR =====
 
@@ -68,30 +62,34 @@ void setMicrostepping(int mode)
   microstepFactor = mode;
 }
 
-/**
- * @brief Génère les impulsions STEP du moteur sans blocage série.
- * @details La vitesse utilisée est celle de stepsPerSecond.
- */
-void runMotor()
+/** @brief Interruption Timer1 : bascule STEP, quoi que fasse loop(). */
+ISR(TIMER1_COMPA_vect)
 {
-  // Generation des impulsions STEP sans bloquer la reception serie
-  if (motorEnabled && stepsPerSecond > 0.0)
-  {
-    unsigned long halfPeriodMicros = (unsigned long)(500000.0 / stepsPerSecond);
-    if (halfPeriodMicros < 20)
-      halfPeriodMicros = 20; // Garde-fou frequence max
+  digitalWrite(PIN_STEP, !digitalRead(PIN_STEP));
+}
 
-    unsigned long now = micros();
-    if (now - lastStepMicros >= halfPeriodMicros)
-    {
-      lastStepMicros = now;
-      stepPinState = !stepPinState;
-      digitalWrite(PIN_STEP, stepPinState);
-    }
+/**
+ * @brief Règle la vitesse du moteur. Le Timer1 fait le reste.
+ * @param v Vitesse en pas/s, toujours positive.
+ */
+void setMotorSpeed(float v)
+{
+  if (v < SPEED_MIN)
+  {
+    TIMSK1 = 0; // interruption coupée : plus de pas
+    return;
   }
+  OCR1A = 1000000.0 / v; // demi-période, en ticks de 0,5 µs
+  TIMSK1 = bit(OCIE1A);
 }
 
 // ===== FCT VITESSE =====
+
+/** @brief Vrai si le moteur tourne en sens horaire (ou est à l'arrêt). */
+inline bool isClockwise()
+{
+  return vitessBase >= 0;
+}
 
 /**
  * @brief Rapproche vitessBase de vitessCible d'un petit pas, sans attendre.
@@ -104,18 +102,18 @@ void ramp()
   else
     vitessBase = max(vitessBase - RAMP_STEP, vitessCible);
 
-  if (vitessBase != 0)
-  {
-    dirClockwise = vitessBase > 0;
-    digitalWrite(PIN_DIR, dirClockwise ? HIGH : LOW);
-  }
+  digitalWrite(PIN_DIR, isClockwise() ? HIGH : LOW);
 }
 
 /**
- * @brief Calcule stepsPerSecond : vitessBase avec la vague par-dessus.
+ * @brief Ajoute la vague à vitessBase.
+ * @return Vitesse à envoyer au moteur en pas/s, toujours positive.
  */
-void wave()
+float wave()
 {
+  static float WaveIncr = 0;         // Position dans la vague (0 à 2 pi, 0 = en pause)
+  static unsigned long lastWave = 0; // Fin de la dernière vague
+
   // Si le temps a dépassé l'heure de la prochaine vague, la pause est finie
   bool enPause = wavePause < 0 || millis() - lastWave < wavePause;
   if (WaveIncr > 0 || !enPause) // une vague commencée va jusqu'au bout
@@ -125,7 +123,7 @@ void wave()
     WaveIncr = 0;
     lastWave = millis();
   }
-  stepsPerSecond = abs(vitessBase) * (1 - (1 - cos(WaveIncr)) / 2 * waveAmp);
+  return abs(vitessBase) * (1 - (1 - cos(WaveIncr)) / 2 * waveAmp);
 }
 
 // ===== FCT CONVERT DMX =====
@@ -193,9 +191,9 @@ void printStatus()
   Serial.print(F("Etat: "));
   Serial.print(motorEnabled ? F("MARCHE") : F("STOP"));
   Serial.print(F(" | Sens: "));
-  Serial.print(dirClockwise ? F("HORAIRE (CW)") : F("ANTI-HORAIRE (CCW)"));
+  Serial.print(isClockwise() ? F("HORAIRE (CW)") : F("ANTI-HORAIRE (CCW)"));
   Serial.print(F(" | Vitesse: "));
-  Serial.print(stepsPerSecond, 1);
+  Serial.print(abs(vitessBase), 1);
   Serial.print(F(" pas/s | Micro-pas: 1/"));
   Serial.println(microstepFactor);
 }
@@ -232,12 +230,6 @@ void handleCommand(String cmd)
   {
     motorEnabled = true;
     Serial.println(F("OK -> Moteur demarre"));
-    // } else if (cmd == "r") {
-    //   // Reset : arrêt, pause, puis rampe jusqu'à la dernière vitesse
-    //   motorEnabled = false;
-    //   delay(10); // laisse les pales s'arrêter
-    //   rampUp(vitessBase);
-    //   Serial.println(F("OK -> Reset, rampe terminee"));
   }
   else if (cmd[0] == 'c' && cmd[1] >= '1' && cmd[1] <= '3')
   {
@@ -277,6 +269,7 @@ void handleCommand(String cmd)
 void setup()
 {
   Serial.begin(115200);
+  Serial.setTimeout(20); // une ligne incomplète ne bloque que 20 ms
 
   pinMode(PIN_STEP, OUTPUT);
   pinMode(PIN_DIR, OUTPUT);
@@ -284,8 +277,15 @@ void setup()
   pinMode(PIN_MS2, OUTPUT);
 
   digitalWrite(PIN_STEP, LOW);
-  digitalWrite(PIN_DIR, dirClockwise ? HIGH : LOW);
+  digitalWrite(PIN_DIR, HIGH);
   setMicrostepping(8); // 1/8 par defaut
+
+  // Timer1 : compte jusqu'à OCR1A, 1 tick = 0,5 µs
+  TCCR1A = 0;
+  TCCR1B = 0;
+  OCR1A = 62500;
+  TCCR1A = bit(WGM11) | bit(WGM10);
+  TCCR1B = bit(WGM13) | bit(WGM12) | bit(CS11);
 
   Serial.println(F("=== Controle Moteur A3967 pret ==="));
   Serial.println(F("Commandes : c1 104, c2 205, c3 204, cw, ccw, stop, start, m8, status"));
@@ -314,8 +314,6 @@ void loop()
     lastTick = millis();
     if (motorEnabled)
       ramp();
-    wave();
+    setMotorSpeed(wave());
   }
-
-  runMotor();
 }

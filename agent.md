@@ -34,7 +34,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 - README : français, style TDAH, texte minimal
 - Téléversement : mode Autonome seulement, ou accord explicite
 - **Diff minimal** : l'utilisateur veut continuer à comprendre son code. Garder sa structure, pas de refactor, le moins de lignes possible
-- Git : `master` = code de l'utilisateur (premier commit = firmware d'origine), `vague` = développement en cours
+- Git : `main` = code de l'utilisateur (premier commit = firmware d'origine), `wave-3ch` = développement en cours
 
 ## Faits A3967
 | MS1 | MS2 | Pas |
@@ -49,9 +49,11 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 - Source : https://www.schmalzhaus.com/EasyDriver/
 
 ## Fonctionnement
-- Rien ne bloque : `loop()` lit l'UART, appelle `ramp()` et `wave()` toutes les `TICK_MS` (5 ms), et `runMotor()` à chaque tour
-- `runMotor()` : génère les impulsions STEP. À appeler en boucle, sinon le moteur s'arrête
-- Vitesse en micro-pas/s. `vitessCible` et `vitessBase` sont signées (négatif = anti-horaire), `stepsPerSecond` est toujours positive
+- STEP est généré par l'interruption Timer1 : l'UART, les `print` et `cos()` ne bloquent plus le moteur
+- `loop()` : lit l'UART, puis toutes les `TICK_MS` (5 ms) appelle `ramp()` et `setMotorSpeed(wave())`
+- `setMotorSpeed(v)` : écrit la demi-période dans `OCR1A` (1 tick = 0,5 µs). Sous `SPEED_MIN` (16 pas/s), coupe l'interruption. Timer1 en mode 15 : `OCR1A` est tamponné, donc modifiable en marche. Ne pas passer en mode CTC (non tamponné)
+- Timer1 occupé : pas de PWM sur les broches 11 et 12
+- Vitesse en micro-pas/s. `vitessCible` et `vitessBase` sont signées (négatif = anti-horaire), `wave()` retourne une vitesse toujours positive
 - `ramp()` : rapproche `vitessBase` de `vitessCible` de `RAMP_STEP` (10) par tick, depuis la vitesse actuelle. Ne jamais faire chuter la vitesse d'un coup : ça bloque un moteur lancé. Un changement de sens passe par 0
 - `wave()` : `(1-cos)/2`, baisse la vitesse de `waveAmp` puis remonte, environ 3 s. But : relancer le moteur s'il a décroché. 80 % marche, 20 % ne relance rien
 - `setChannel(n, x)` : applique un canal de 0 à 255. Appelé par l'UART (`c1 104`), et plus tard par le DMX
@@ -69,7 +71,7 @@ Corrigé :
 3. Frappe lente dans le moniteur : figeait le moteur. Réglé par `monitor_filters = send_on_enter` dans `platformio.ini`, sans toucher au code
 
 Connu, laissé tel quel :
-- Vitesse réelle un peu trop basse : 800 demandés, environ 780 mesurés à la webcam
+- Avant Timer1, vitesse réelle un peu trop basse : 800 demandés, environ 780 mesurés à la webcam. À remesurer
 - Le bloc `r` en commentaire appelle `rampUp()`, qui n'existe plus
 - L'en-tête du fichier dit Mega 1280, la carte est une 2560
 
@@ -78,5 +80,5 @@ Refusé par l'utilisateur, ne pas reproposer : couper le courant à l'arrêt (EN
 Vérifié : compilation Mega, et simulation avr8js du même code compilé pour Uno.
 Avant les canaux, testé sur le vrai moteur avec les pales, filmé à la webcam : `v800` pendant 24 s avec 2 vagues, sans saut visible. `v400`, `s`, `d`, `ccw` OK.
 Blocages provoqués par logiciel : 12/12 repartent seuls (détails : `docs/rapport-decrochage.md`, branche `tests-decrochage`).
-Version avec canaux `c1`/`c2`/`c3` et `ramp()` : pas testée par l'agent.
+Version avec canaux `c1`/`c2`/`c3`, `ramp()` et Timer1 : ni compilée ni testée par l'agent.
 Pas testé : blocage à la main, chauffe.
