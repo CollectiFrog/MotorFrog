@@ -4,7 +4,7 @@
             <root>
                 <mxCell id="0" />
                 <mxCell id="1" parent="0" />
-                <mxCell id="t1" parent="1" style="html=1;text;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=22;align=left;" value="&lt;b&gt;Câblage ventilo : ESP32-C3 + EasyDriver + Pixfrog (NZR)&lt;/b&gt;" vertex="1">
+                <mxCell id="t1" parent="1" style="html=1;text;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=22;align=left;" value="&lt;b&gt;Câblage ventilo : ESP32-C3 + EasyDriver + Pixfrog (XLR4)&lt;/b&gt;" vertex="1">
                     <mxGeometry height="34" width="760" x="130" y="10" as="geometry" />
                 </mxCell>
                 <mxCell id="ed" parent="1" style="html=1;rounded=1;arcSize=4;fillColor=#B3261E;strokeColor=#6E1510;strokeWidth=2;container=1;collapsible=0;" value="" vertex="1">
@@ -151,7 +151,7 @@
                 <mxCell id="t55" parent="mot" style="html=1;text;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=11;fontStyle=1;fontColor=#C2185B;" value="bobine 2" vertex="1">
                     <mxGeometry height="18" width="62" x="100" y="95" as="geometry" />
                 </mxCell>
-                <mxCell id="psu" parent="1" style="html=1;rounded=1;arcSize=6;fillColor=#E9ECEF;strokeColor=#59626C;strokeWidth=2;verticalAlign=top;spacingTop=12;fontSize=17;container=1;collapsible=0;" value="&lt;b&gt;ALIM 12 V&lt;/b&gt;&lt;br&gt;25 A" vertex="1">
+                <mxCell id="psu" parent="1" style="html=1;rounded=1;arcSize=6;fillColor=#E9ECEF;strokeColor=#59626C;strokeWidth=2;verticalAlign=top;spacingTop=12;fontSize=17;container=1;collapsible=0;" value="&lt;b&gt;PIXFROG, 1 XLR4&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px&quot;&gt;XLR 3 : vide&lt;/span&gt;" vertex="1">
                     <mxGeometry height="110" width="250" x="1160" y="80" as="geometry" />
                 </mxCell>
                 <mxCell id="pm" parent="psu" style="html=1;ellipse;strokeColor=#FFFFFF;fillColor=#111111;strokeWidth=2;" value="" vertex="1">
@@ -160,11 +160,11 @@
                 <mxCell id="pp" parent="psu" style="html=1;ellipse;strokeColor=#FFFFFF;fillColor=#D62728;strokeWidth=2;" value="" vertex="1">
                     <mxGeometry height="14" width="14" x="183" y="92" as="geometry" />
                 </mxCell>
-                <mxCell id="t56" parent="psu" style="html=1;text;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=22;" value="&lt;b&gt;−&lt;/b&gt;" vertex="1">
-                    <mxGeometry height="24" width="24" x="60" y="84" as="geometry" />
+                <mxCell id="t56" parent="psu" style="html=1;text;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=22;fontSize=14;align=left;fontColor=#111111;" value="&lt;b&gt;1&lt;/b&gt; GND" vertex="1">
+                    <mxGeometry height="24" width="60" x="63" y="84" as="geometry" />
                 </mxCell>
-                <mxCell id="t57" parent="psu" style="html=1;text;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=22;fontColor=#D62728;" value="&lt;b&gt;+&lt;/b&gt;" vertex="1">
-                    <mxGeometry height="24" width="24" x="198" y="84" as="geometry" />
+                <mxCell id="t57" parent="psu" style="html=1;text;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=22;fontColor=#D62728;fontSize=14;align=left;fontColor=#D62728;" value="&lt;b&gt;4&lt;/b&gt; 12 V" vertex="1">
+                    <mxGeometry height="24" width="48" x="201" y="84" as="geometry" />
                 </mxCell>
                 <mxCell id="fuse" parent="1" style="html=1;rounded=1;fillColor=#FFF3CD;strokeColor=#D62728;strokeWidth=2;fontSize=13;" value="&lt;b&gt;Fusible 2 A&lt;/b&gt;" vertex="1">
                     <mxGeometry height="32" width="100" x="1300" y="215" as="geometry" />
@@ -241,10 +241,10 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="tab" parent="1" style="html=1;text;align=left;verticalAlign=top;overflow=fill;" value="&lt;table border=&quot;1&quot; cellpadding=&quot;5&quot; style=&quot;border-collapse:collapse;width:100%;font-size:14px&quot;&gt;&lt;tr&gt;&lt;th&gt;C3 (GPIO)&lt;/th&gt;&lt;th&gt;Vers&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;color:#E67E00&quot;&gt;&lt;b&gt;4&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;color:#E67E00&quot;&gt;&lt;b&gt;STEP&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;color:#1F6FEB&quot;&gt;&lt;b&gt;5&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;color:#1F6FEB&quot;&gt;&lt;b&gt;DIR&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;color:#1E9E4A&quot;&gt;&lt;b&gt;6&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;color:#1E9E4A&quot;&gt;&lt;b&gt;MS1 (en bas)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;color:#8E44AD&quot;&gt;&lt;b&gt;7&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;color:#8E44AD&quot;&gt;&lt;b&gt;MS2 (en haut)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;color:#7B4B2A&quot;&gt;&lt;b&gt;10&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;color:#7B4B2A&quot;&gt;&lt;b&gt;Pixfrog XLR 2, par 1 kΩ + 2 kΩ&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;color:#D62728&quot;&gt;&lt;b&gt;5V&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;color:#D62728&quot;&gt;&lt;b&gt;LM2596 OUT+, par 1N5819&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;color:#111111&quot;&gt;&lt;b&gt;GND&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;color:#111111&quot;&gt;&lt;b&gt;EasyDriver, XLR 1, LM2596 OUT−&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" vertex="1">
-                    <mxGeometry height="243" width="330" x="600" y="710" as="geometry" />
+                    <mxGeometry height="243" width="330" x="600" y="722" as="geometry" />
                 </mxCell>
-                <mxCell id="warn" parent="1" style="html=1;rounded=1;arcSize=5;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=14;fillColor=#FFF3CD;strokeColor=#E0A800;fontSize=14;" value="&lt;b style=&quot;font-size:16px&quot;&gt;⚠ Dans cet ordre&lt;/b&gt;&lt;br&gt;1. Montage actuel : &lt;b&gt;noter la tension de TP1&lt;/b&gt;&lt;br&gt;2. Tout éteindre, souder le &lt;b&gt;pont 3/5V&lt;/b&gt;&lt;br&gt;3. Rallumer l'EasyDriver &lt;b&gt;sans la C3&lt;/b&gt; : sa broche +5V doit donner &lt;b&gt;3,3&amp;nbsp;V&lt;/b&gt;&lt;br&gt;4. Remettre TP1 à la valeur notée (3,3 V au maximum)&lt;br&gt;5. Régler le LM2596 à &lt;b&gt;5,0&amp;nbsp;V&lt;/b&gt;, &lt;b&gt;sans la C3&lt;/b&gt;&lt;br&gt;6. Tout éteindre, câbler la C3, vérifier + et −&lt;br&gt;7. Ne &lt;b&gt;jamais&lt;/b&gt; débrancher le moteur sous tension&lt;br&gt;&lt;br&gt;&lt;b&gt;Réglages Pixfrog&lt;/b&gt; : WS2815, ordre RGB, 1 pixel, gamma 1,0&lt;br&gt;R = c1 (vitesse), G = c2 (pause), B = c3 (amplitude)&lt;br&gt;Broches : suivre les numéros imprimés sur TA C3" vertex="1">
-                    <mxGeometry height="255" width="450" x="960" y="710" as="geometry" />
+                <mxCell id="warn" parent="1" style="html=1;rounded=1;arcSize=5;whiteSpace=wrap;align=left;verticalAlign=middle;spacingLeft=14;fillColor=#FFF3CD;strokeColor=#E0A800;fontSize=14;" value="&lt;b style=&quot;font-size:16px&quot;&gt;⚠ Dans cet ordre&lt;/b&gt;&lt;br&gt;1. Montage actuel : &lt;b&gt;noter la tension de TP1&lt;/b&gt;&lt;br&gt;2. Tout éteindre, souder le &lt;b&gt;pont 3/5V&lt;/b&gt;&lt;br&gt;3. Rallumer l'EasyDriver &lt;b&gt;sans la C3&lt;/b&gt; : sa broche +5V doit donner &lt;b&gt;3,3&amp;nbsp;V&lt;/b&gt;&lt;br&gt;4. Remettre TP1 à la valeur notée (3,3 V au maximum)&lt;br&gt;5. Régler le LM2596 à &lt;b&gt;5,0&amp;nbsp;V&lt;/b&gt;, &lt;b&gt;sans la C3&lt;/b&gt;&lt;br&gt;6. Mesurer &lt;b&gt;12&amp;nbsp;V&lt;/b&gt; entre XLR 4 et XLR 1, éteindre, câbler&lt;br&gt;7. Ne &lt;b&gt;jamais&lt;/b&gt; débrancher le moteur sous tension&lt;br&gt;&lt;br&gt;&lt;b&gt;Réglages Pixfrog&lt;/b&gt; : WS2815, ordre RGB, 1 pixel, gamma 1,0&lt;br&gt;R = c1 (vitesse), G = c2 (pause), B = c3 (amplitude)&lt;br&gt;Broches : suivre les numéros imprimés sur TA C3" vertex="1">
+                    <mxGeometry height="255" width="450" x="960" y="722" as="geometry" />
                 </mxCell>
                 <mxCell id="c3" parent="1" style="html=1;whiteSpace=wrap;rounded=1;arcSize=4;fillColor=#263238;strokeColor=#000000;strokeWidth=2;" value="" vertex="1">
                     <mxGeometry x="130" y="150" width="190" height="400" as="geometry" />
@@ -307,31 +307,13 @@
                     <mxGeometry x="262" y="509" width="40" height="16" as="geometry" />
                 </mxCell>
                 <mxCell id="n1" parent="1" style="html=1;whiteSpace=wrap;ellipse;fillColor=#7B4B2A;strokeColor=#7B4B2A;" value="" vertex="1">
-                    <mxGeometry x="164" y="624" width="12" height="12" as="geometry" />
-                </mxCell>
-                <mxCell id="n2" parent="1" style="html=1;whiteSpace=wrap;ellipse;fillColor=#111111;strokeColor=#111111;" value="" vertex="1">
-                    <mxGeometry x="284" y="624" width="12" height="12" as="geometry" />
+                    <mxGeometry x="164" y="594" width="12" height="12" as="geometry" />
                 </mxCell>
                 <mxCell id="r2" parent="1" style="html=1;whiteSpace=wrap;rounded=1;fillColor=#F5E6C8;strokeWidth=2;fontSize=14;fontStyle=1;strokeColor=#111111;" value="2 kΩ" vertex="1">
-                    <mxGeometry x="200" y="614" width="60" height="32" as="geometry" />
+                    <mxGeometry x="200" y="584" width="60" height="32" as="geometry" />
                 </mxCell>
                 <mxCell id="r1" parent="1" style="html=1;whiteSpace=wrap;rounded=1;fillColor=#F5E6C8;strokeWidth=2;fontSize=14;fontStyle=1;strokeColor=#7B4B2A;" value="1 kΩ" vertex="1">
-                    <mxGeometry x="140" y="690" width="60" height="36" as="geometry" />
-                </mxCell>
-                <mxCell id="nzr" parent="1" style="html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E9ECEF;strokeColor=#59626C;strokeWidth=2;verticalAlign=bottom;spacingBottom=8;fontSize=14;" value="&lt;b&gt;PIXFROG, 1 sortie XLR (5 V)&lt;/b&gt;&lt;br&gt;XLR 3 et 4 : &lt;b&gt;ne RIEN brancher&lt;/b&gt;" vertex="1">
-                    <mxGeometry x="110" y="790" width="240" height="100" as="geometry" />
-                </mxCell>
-                <mxCell id="nD" parent="1" style="html=1;whiteSpace=wrap;ellipse;strokeWidth=2;fillColor=#7B4B2A;strokeColor=#FFFFFF;" value="" vertex="1">
-                    <mxGeometry x="163" y="797" width="14" height="14" as="geometry" />
-                </mxCell>
-                <mxCell id="nDt" parent="1" style="html=1;whiteSpace=wrap;text;align=center;verticalAlign=middle;fontSize=12;fontColor=#7B4B2A;" value="&lt;b&gt;XLR 2&lt;/b&gt;&lt;br&gt;DATA" vertex="1">
-                    <mxGeometry x="146" y="813" width="48" height="32" as="geometry" />
-                </mxCell>
-                <mxCell id="nG" parent="1" style="html=1;whiteSpace=wrap;ellipse;strokeWidth=2;fillColor=#111111;strokeColor=#FFFFFF;" value="" vertex="1">
-                    <mxGeometry x="283" y="797" width="14" height="14" as="geometry" />
-                </mxCell>
-                <mxCell id="nGt" parent="1" style="html=1;whiteSpace=wrap;text;align=center;verticalAlign=middle;fontSize=12;fontColor=#111111;" value="&lt;b&gt;XLR 1&lt;/b&gt;&lt;br&gt;GND" vertex="1">
-                    <mxGeometry x="266" y="813" width="48" height="32" as="geometry" />
+                    <mxGeometry x="140" y="628" width="60" height="36" as="geometry" />
                 </mxCell>
                 <mxCell id="w1" edge="1" parent="1" source="c10" target="n1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=none;strokeWidth=4;strokeColor=#7B4B2A;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;">
                     <mxGeometry relative="1" as="geometry" />
@@ -339,20 +321,17 @@
                 <mxCell id="w2" edge="1" parent="1" source="n1" target="r1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=none;strokeWidth=4;strokeColor=#7B4B2A;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;">
                     <mxGeometry relative="1" as="geometry" />
                 </mxCell>
-                <mxCell id="w3" edge="1" parent="1" source="r1" target="nD" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=none;strokeWidth=4;strokeColor=#7B4B2A;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;">
-                    <mxGeometry relative="1" as="geometry" />
-                </mxCell>
                 <mxCell id="w4" edge="1" parent="1" source="n1" target="r2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=none;strokeWidth=4;strokeColor=#7B4B2A;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;">
                     <mxGeometry relative="1" as="geometry" />
                 </mxCell>
-                <mxCell id="w5" edge="1" parent="1" source="r2" target="n2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=none;strokeWidth=4;strokeColor=#111111;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;">
+                <mxCell id="w6" edge="1" parent="1" source="cG2" target="r2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=none;strokeWidth=4;strokeColor=#111111;exitX=0.5;exitY=1;exitPerimeter=0;entryX=1;entryY=0.5;entryPerimeter=0;">
                     <mxGeometry relative="1" as="geometry" />
                 </mxCell>
-                <mxCell id="w6" edge="1" parent="1" source="cG2" target="n2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=none;strokeWidth=4;strokeColor=#111111;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;">
-                    <mxGeometry relative="1" as="geometry" />
+                <mxCell id="nD" parent="1" style="html=1;whiteSpace=wrap;ellipse;strokeWidth=2;fillColor=#7B4B2A;strokeColor=#FFFFFF;" value="" vertex="1">
+                    <mxGeometry x="1389" y="135" width="14" height="14" as="geometry" />
                 </mxCell>
-                <mxCell id="w7" edge="1" parent="1" source="n2" target="nG" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=none;strokeWidth=4;strokeColor=#111111;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;">
-                    <mxGeometry relative="1" as="geometry" />
+                <mxCell id="nDt" parent="1" style="html=1;whiteSpace=wrap;text;align=right;verticalAlign=middle;fontSize=14;fontColor=#7B4B2A;" value="&lt;b&gt;2&lt;/b&gt; DATA" vertex="1">
+                    <mxGeometry x="1325" y="132" width="60" height="20" as="geometry" />
                 </mxCell>
                 <mxCell id="sj2" parent="1" style="html=1;whiteSpace=wrap;fillColor=#FFD54F;strokeColor=#FFFFFF;strokeWidth=2;" value="" vertex="1">
                     <mxGeometry x="654" y="526" width="34" height="18" as="geometry" />
@@ -440,6 +419,15 @@
                 <mxCell id="b5" edge="1" parent="1" source="dio" target="c5V" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=none;strokeWidth=4;strokeColor=#D62728;exitX=0;exitY=0.5;exitPerimeter=0;entryX=1;entryY=0.5;entryPerimeter=0;jumpStyle=arc;jumpSize=12;">
                     <mxGeometry relative="1" as="geometry">
                         <Array as="points" />
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="w3" edge="1" parent="1" source="nD" target="r1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=none;strokeWidth=4;strokeColor=#7B4B2A;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0.5;entryY=1;entryPerimeter=0;jumpStyle=arc;jumpSize=12;">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1430" y="142" />
+                            <mxPoint x="1430" y="692" />
+                            <mxPoint x="170" y="692" />
+                        </Array>
                     </mxGeometry>
                 </mxCell>
             </root>
