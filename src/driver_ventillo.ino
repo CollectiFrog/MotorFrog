@@ -20,6 +20,7 @@ const int PIN_STEP = 4; ///< Broche STEP du pilote moteur.
 const int PIN_DIR = 5;  ///< Broche de sélection du sens DIR.
 const int PIN_MS1 = 6;  ///< Première broche de réglage des micro-pas.
 const int PIN_MS2 = 7;  ///< Deuxième broche de réglage des micro-pas.
+const int PIN_NZR = 10; ///< Entrée NZR venant de Pixfrog.
 /** @} */
 
 // ===== RÉGLAGES =====
@@ -30,7 +31,7 @@ const int PIN_MS2 = 7;  ///< Deuxième broche de réglage des micro-pas.
 #define CTRL_LOW_MAX 127        ///< Fin de la moitié basse : horaire (c1) / régulier (c2).
 #define CTRL_MID_MAX 137        ///< Fin de la zone d'arrêt du milieu (au dessus : anti-horaire / aléatoire).
 #define SPEED_MAX 1000          ///< Vitesse maximale en pas/s, pour c1 = 127 ou 255.
-#define SPEED_MIN 16            ///< En dessous, le moteur est à l'arrêt.
+#define SPEED_MIN 100           ///< Vitesse minimale en pas/s, pour c1 = 10 ou 138. En dessous : arrêt.
 #define WAVE_PAUSE_MAX 600000.0 ///< Pause la plus longue entre deux vagues en ms (10 min), pour c2 = 10 ou 138.
 #define WAVE_RANDOM_MIN 3000.0  ///< Pause moyenne la plus courte en aléatoire, en ms, pour c2 = 255.
 /** @} */
@@ -47,9 +48,17 @@ const int PIN_MS2 = 7;  ///< Deuxième broche de réglage des micro-pas.
 #define TIMER_FREQ 1000000.0 ///< Fréquence de comptage en Hz : 1 tick = 1 µs.
 /** @} */
 
+/** @name Entrée NZR
+ *  @{ */
+#define NZR_FREQ 10000000  ///< Mesure des impulsions : 1 tick = 0,1 µs.
+#define NZR_SEUIL 6        ///< Impulsion plus longue que 0,6 µs = bit à 1.
+#define NZR_FIN 200        ///< 20 µs sans impulsion = fin de trame.
+#define NZR_PERDU_MS 30000 ///< Sans trame pendant ce temps : vitesse mini.
+/** @} */
+
 // ===== ÉTAT ===== 
 int microstepFactor = 1;
-bool motorEnabled = false;
+bool motorEnabled = true;   // Prêt dès le démarrage, mais c1 = 0 : attend Pixfrog
 float vitessCible = 0;      // Vitesse demandée par c1 (négative = anti-horaire)
 float vitessBase = 0;       // Vitesse actuelle sans la vague (négative = anti-horaire)
 float wavePause = -1;       // Pause entre deux vagues en ms (-1 = pas de vague)
@@ -57,6 +66,9 @@ bool waveRandom = false;    // Si vrai, wavePause est une moyenne et la pause es
 float waveAmp = 0;          // Amplitude de la vague (0.0 à 1.0)
 hw_timer_t *stepTimer;      // Timer matériel qui génère STEP
 volatile bool stepOn = false; // Faux : le timer tourne, mais STEP ne bouge plus
+rmt_data_t nzr[48];         // Impulsions reçues : 1 case = 1 bit
+size_t nzrLen;              // Nombre d'impulsions reçues
+uint32_t nzrTrame = 0;      // Dernière trame valide : c1, c2, c3
 
 // ===== FCT MOTEUR =====
 
@@ -147,10 +159,10 @@ int ctrlToSpeed(int x)
   if (x <= CTRL_OFF_MAX)
     return 0;
   if (x <= CTRL_LOW_MAX)
-    return map(x, CTRL_OFF_MAX, CTRL_LOW_MAX, 0, SPEED_MAX);
+    return map(x, CTRL_OFF_MAX + 1, CTRL_LOW_MAX, SPEED_MIN, SPEED_MAX);
   if (x <= CTRL_MID_MAX)
     return 0;
-  return map(x, CTRL_MID_MAX, 255, 0, -SPEED_MAX);
+  return map(x, CTRL_MID_MAX + 1, 255, -SPEED_MIN, -SPEED_MAX);
 }
 
 /**
@@ -183,7 +195,7 @@ float ctrlToWaveAmp(int x)
 }
 
 /**
- * @brief Applique la valeur d'un canal. Servira aussi pour le DMX.
+ * @brief Applique la valeur d'un canal, reçue par l'UART ou par Pixfrog.
  * @param n Numéro du canal : 1 = vitesse, 2 = pause entre vagues, 3 = amplitude.
  * @param x Valeur comprise entre 0 et 255.
  */
@@ -198,6 +210,45 @@ void setChannel(int n, int x)
     waveAmp = ctrlToWaveAmp(x);
 }
 
+// ===== FCT NZR =====
+
+/** @brief Attend la prochaine trame, sans bloquer. */
+void nzrListen()
+{
+  nzrLen = 48;
+  rmtReadAsync(PIN_NZR, nzr, &nzrLen);
+}
+
+/** @brief Lit la trame de Pixfrog et applique les 3 canaux. */
+void nzrRead()
+{
+  static unsigned long lastNzr = 0; // Heure de la dernière trame (0 = pas de signal)
+
+  if (rmtReceiveCompleted(PIN_NZR))
+  {
+    if (nzrLen == 24) // sinon trame prise en cours de route : ignorée
+    {
+      for (int i = 0; i < 24; i++)
+        nzrTrame = (nzrTrame << 1) | (nzr[i].duration0 > NZR_SEUIL);
+      nzrTrame &= 0xFFFFFF; // garde les 24 derniers bits
+      setChannel(1, nzrTrame >> 16);
+      setChannel(2, (nzrTrame >> 8) & 255);
+      setChannel(3, nzrTrame & 255);
+      lastNzr = millis();
+    }
+    nzrListen();
+  }
+
+  if (lastNzr > 0 && millis() - lastNzr > NZR_PERDU_MS)
+  {
+    if (vitessCible != 0)                       // un ventilo arrêté reste arrêté
+      setChannel(1, vitessCible > 0 ? 10 : 138); // vitesse mini, même sens
+    setChannel(2, 0);                           // pas de vague
+    setChannel(3, 0);
+    lastNzr = 0;
+  }
+}
+
 // ===== COMMANDES UART =====
 
 /** @brief Affiche l'état courant du moteur sur le port série. */
@@ -210,7 +261,9 @@ void printStatus()
   Serial.print(F(" | Vitesse: "));
   Serial.print(abs(vitessBase), 1);
   Serial.print(F(" pas/s | Micro-pas: 1/"));
-  Serial.println(microstepFactor);
+  Serial.print(microstepFactor);
+  Serial.print(F(" | NZR: "));
+  Serial.println(nzrTrame, HEX);
 }
 
 /**
@@ -299,11 +352,16 @@ void setup()
   stepTimer = timerBegin(TIMER_FREQ);
   timerAttachInterrupt(stepTimer, &onStepTimer);
 
+  // Entrée NZR
+  rmtInit(PIN_NZR, RMT_RX_MODE, RMT_MEM_NUM_BLOCKS_1, NZR_FREQ);
+  rmtSetRxMaxThreshold(PIN_NZR, NZR_FIN);
+  nzrListen();
+
   Serial.println(F("=== Controle Moteur A3967 pret ==="));
   Serial.println(F("Commandes : c1 104, c2 103, c3 204, cw, ccw, stop, start, m8, status"));
 
-  // Valeurs au démarrage (le moteur attend "start")
-  setChannel(1, 104); // 805 pas/s, sens horaire
+  // Valeurs au démarrage, avant la première trame
+  setChannel(1, 0);   // arrêt
   setChannel(2, 103); // une vague toutes les 5 s, régulière
   setChannel(3, 204); // amplitude 80 %
   printStatus();
@@ -324,6 +382,7 @@ void loop()
   if (millis() - lastTick >= TICK_MS)
   {
     lastTick = millis();
+    nzrRead();
     if (motorEnabled)
       ramp();
     setMotorSpeed(wave());

@@ -17,7 +17,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 
 ### 🤖 Autonome
 - Boucle : modifier → compiler → téléverser → tester par le port série → corriger → recommencer
-- Téléversement permis sans demander. Le moteur attend `d` au boot
+- Téléversement permis sans demander. Le moteur est à l'arrêt au boot, mais part seul si Pixfrog envoie `c1`
 - Un commit par changement, message clair. Partir d'un git propre, dans une branche dédiée
 - S'arrêter et demander si : câblage à changer, chauffe ou bruit anormal signalé, même échec 3 fois
 - Ce que le port série ne montre pas (rotation, vibration, chaleur) : demander à l'utilisateur, ne pas supposer
@@ -28,7 +28,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 - Carte : ESP32-C3 à USB natif (profil `esp32-c3-devkitm-1`). Env `esp32-c3`, port détecté automatiquement (COM6 le 2026-12-27), `Serial` par l'USB de la puce
 - Le nom du dossier dit Mega 1280 : faux. La version Mega 2560 est sur `wave-3ch`
 - Driver : EasyDriver Geeetech, puce A3967SLBT
-- Broches : STEP=4, DIR=5, MS1=6, MS2=7. GPIO10 réservé au NZR (Pixfrog), pas encore codé. ENABLE, SLP et RST non pilotés par le code
+- Broches : STEP=4, DIR=5, MS1=6, MS2=7. NZR=10 (entrée Pixfrog, 5 V ramené à 3,3 V par 1 kΩ + 2 kΩ). ENABLE, SLP et RST non pilotés par le code
 - `pio` hors PATH : `~/.platformio/penv/Scripts/pio.exe run`
 
 ## Conventions
@@ -53,18 +53,20 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 ## Fonctionnement
 - STEP est généré par l'interruption d'un timer matériel (`stepTimer`, `onStepTimer()`) : l'UART, les `print` et `cos()` ne bloquent plus le moteur
 - `loop()` : lit l'UART, puis toutes les `TICK_MS` (5 ms) appelle `ramp()` et `setMotorSpeed(wave())`
-- `setMotorSpeed(v)` : règle l'alarme du timer à `TIMER_FREQ / (2 * v)` (1 tick = 1 µs). Sous `SPEED_MIN` (16 pas/s), `stepOn` passe à faux : le timer tourne, STEP ne bouge plus. Alarme modifiable en marche : si le compteur l'a déjà dépassée, elle se déclenche tout de suite
+- `setMotorSpeed(v)` : règle l'alarme du timer à `TIMER_FREQ / (2 * v)` (1 tick = 1 µs). Sous `SPEED_MIN` (100 pas/s, choix de l'utilisateur), `stepOn` passe à faux : le timer tourne, STEP ne bouge plus. Alarme modifiable en marche : si le compteur l'a déjà dépassée, elle se déclenche tout de suite
 - Pas de `randomSeed()` : sans lui, `random()` utilise le générateur matériel de la C3
 - Avertissement `IRAM_ATTR` à la compilation (section `.iram1.1` ignorée) : sans effet, `onStepTimer()` est bien en RAM
 - Vitesse en micro-pas/s. `vitessCible` et `vitessBase` sont signées (négatif = anti-horaire), `wave()` retourne une vitesse toujours positive
 - `ramp()` : rapproche `vitessBase` de `vitessCible` de `RAMP_STEP` (10) par tick, depuis la vitesse actuelle. Ne jamais faire chuter la vitesse d'un coup : ça bloque un moteur lancé. Un changement de sens passe par 0
 - `wave()` : `(1-cos)/2`, baisse la vitesse de `waveAmp` puis remonte, environ 3 s. But : relancer le moteur s'il a décroché. 80 % marche, 20 % ne relance rien
-- `setChannel(n, x)` : applique un canal de 0 à 255. Appelé par l'UART (`c1 104`), et plus tard par le DMX
-  - `c1` : 0-9 arrêt, 10-127 horaire, 128-137 arrêt, 138-255 anti-horaire. 0 = arrêt à cause du blackout DMX
+- `setChannel(n, x)` : applique un canal de 0 à 255. Appelé par l'UART (`c1 104`) et par `nzrRead()`
+  - `c1` : 0-9 arrêt, 10-127 horaire, 128-137 arrêt, 138-255 anti-horaire. 10 et 138 = `SPEED_MIN`, 127 et 255 = `SPEED_MAX`. 0 = arrêt à cause du blackout DMX
   - `c2` : 0-9 pas de vague, 10-127 régulier (pause de 10 min → non-stop), 128-137 pas de vague, 138-255 aléatoire (pause moyenne de 10 min → 3 s). Courbe au cube
   - Aléatoire : pause = moyenne x `hasard` (0 à 2). `hasard` est tiré une seule fois, à la fin de chaque vague : `wave()` passe 200 fois par seconde, un tirage à chaque passage lancerait la vague presque tout de suite
   - `c3` : amplitude de la vague, 0 à 100 %
-- Au boot : `motorEnabled = false`, le moteur attend `d`. `s` : arrêt immédiat, puis `d` repart de 0
+- `nzrRead()` : appelé à chaque tick. Le RMT reçoit une trame WS2815 de 1 pixel (24 bits, RGB = c1, c2, c3). Une trame qui ne fait pas 24 bits est ignorée. Pixfrog répète sa trame en continu, sans contrôle d'erreur
+- Signal NZR perdu : tout est gardé pendant `NZR_PERDU_MS` (30 s), puis vitesse mini dans le même sens, sans vague. Si `c1` demandait l'arrêt, le ventilo reste arrêté. Choix de l'utilisateur
+- Au boot : `motorEnabled = true` mais `c1 0`, le moteur attend Pixfrog ou `c1` par l'UART. `s` : arrêt immédiat, prioritaire sur Pixfrog, puis `d` repart de 0
 - Ouvrir **ou fermer** le port série peut redémarrer la carte (vu sur Mega et sur C3), donc arrêter le moteur
 
 ## Audit 2026-12-26
@@ -89,6 +91,7 @@ Version avec canaux `c1`/`c2`/`c3`, `ramp()` et Timer1 (`e824f20`), testée par 
 
 Mode aléatoire de `c2` : pas testé.
 Version ESP32-C3 : testée le 2026-12-27 sur la carte avec l'EasyDriver. Commandes, rampe et inversion OK par le port série, rotation confirmée par l'utilisateur. Les tests ci-dessus sont sur Mega.
+NZR : compilé et téléversé le 2026-12-27, commandes USB et nouvelles vitesses OK. **Pas testé avec Pixfrog** : ni réception, ni perte de signal.
 
 Cause probable des sauts d'avant : pas en retard (sans interruption) et rampe brutale, avec peu de marge à cause des pales. Part de chacun non mesurée.
 Pas testé : chauffe.

@@ -1,6 +1,6 @@
 # driver_ventillo
 
-Pilote un moteur NEMA par USB. ESP32-C3 + EasyDriver (A3967).
+Pilote un moteur NEMA par Pixfrog (NZR) ou par USB. ESP32-C3 + EasyDriver (A3967).
 
 ## 🔌 Câblage
 
@@ -11,6 +11,11 @@ Pilote un moteur NEMA par USB. ESP32-C3 + EasyDriver (A3967).
 | 6 | MS1 |
 | 7 | MS2 |
 | GND | GND |
+
+| C3 | Pixfrog (XLR) |
+|---|---|
+| 10 | 2 (DATA), **par 1 kΩ + 2 kΩ** |
+| GND | 1 |
 
 Schéma complet : `cablage-esp32-c3.drawio`
 
@@ -25,7 +30,7 @@ pio run -t upload
 pio device monitor
 ```
 
-Port : trouvé tout seul, **débranche la Mega avant**. Le moteur est **à l'arrêt** au boot : tape `d`.
+Port : trouvé tout seul, **débranche la Mega avant**. Le moteur est **à l'arrêt** au boot : il attend Pixfrog, ou `c1 104`.
 
 ## ⌨️ Commandes
 
@@ -38,6 +43,20 @@ Port : trouvé tout seul, **débranche la Mega avant**. Le moteur est **à l'arr
 | `cw` / `ccw` | change le sens, garde la vitesse |
 | `m8` | micro-pas (1, 2, 4, 8) |
 | `?` | état |
+
+## 🐸 Pixfrog
+
+Sortie : WS2815, ordre **RGB**, 1 pixel, gamma ×10 = 10, master à 100 %.
+
+| Pixel | Canal |
+|---|---|
+| R | `c1` |
+| G | `c2` |
+| B | `c3` |
+
+- Pixfrog écrase ce que tu tapes en USB, sauf `s` et `d`
+- **Signal perdu** : rien ne change pendant 30 s, puis vitesse mini sans vague, même sens. Un ventilo arrêté reste arrêté
+- `?` affiche la dernière trame reçue : `NZR: 6867CC` = `c1 104`, `c2 103`, `c3 204`
 
 ## 🎚️ Canaux (0 à 255)
 
@@ -64,7 +83,7 @@ Port : trouvé tout seul, **débranche la Mega avant**. Le moteur est **à l'arr
 
 `c3` : profondeur de la vague, 0 = 0 %, 204 = 80 %, 255 = 100 %.
 
-Au démarrage : `c1 104`, `c2 103`, `c3 204`.
+Au démarrage : `c1 0` (arrêt), `c2 103`, `c3 204`.
 
 ## 🌊 Vague
 
@@ -78,9 +97,9 @@ Moteur 200 pas/tour, en `m8` :
 
 | Horaire | Anti-horaire | pas/s | tr/min |
 |---|---|---|---|
-| `c1 21` | `c1 149` | 100 | 3,75 |
-| `c1 68` | `c1 196` | 500 | 19 |
-| `c1 104` | `c1 231` | 800 | 30 |
+| `c1 10` | `c1 138` | 100 (mini) | 3,75 |
+| `c1 62` | `c1 190` | 500 | 19 |
+| `c1 101` | `c1 229` | 800 | 30 |
 | `c1 127` | `c1 255` | 1000 | 37,5 |
 
 ## 🆘 Souci ?
@@ -88,5 +107,5 @@ Moteur 200 pas/tour, en `m8` :
 - **Vibre sans tourner** → baisse la vitesse (`c1`), reste en `m8`
 - **Se bloque et ne repart pas** → il faut une vague : `c2 103` et `c3 204`
 - **Chauffe à l'arrêt** → normal, `stop` ne coupe pas le courant
-- **S'arrête quand on ouvre ou ferme le moniteur** → la carte a redémarré. Retape `d`
+- **S'arrête quand on ouvre ou ferme le moniteur** → la carte a redémarré. Retape `c1 104`
 - **Pas de réponse** → 115200 bauds + touche Entrée
