@@ -25,16 +25,17 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 
 ## Projet
 - Firmware Arduino, un seul fichier : `src/driver_ventillo.ino`
-- Carte : SainSmart Mega 2560 (le nom du dossier dit 1280 : faux). Env `megaatmega2560`, COM5, 115200 bauds
+- Carte : ESP32-C3, modèle exact inconnu (profil `esp32-c3-devkitm-1`). Env `esp32-c3`, port détecté automatiquement, `Serial` par l'USB de la puce
+- Le nom du dossier dit Mega 1280 : faux. La version Mega 2560 est sur `wave-3ch`
 - Driver : EasyDriver Geeetech, puce A3967SLBT
-- Broches : STEP=2, DIR=3, MS1=4, MS2=5. ENABLE, SLP et RST non pilotés par le code
+- Broches : STEP=4, DIR=5, MS1=6, MS2=7. GPIO10 réservé au NZR (Pixfrog), pas encore codé. ENABLE, SLP et RST non pilotés par le code
 - `pio` hors PATH : `~/.platformio/penv/Scripts/pio.exe run`
 
 ## Conventions
 - README : français, style TDAH, texte minimal
 - Téléversement : mode Autonome seulement, ou accord explicite
 - **Diff minimal** : l'utilisateur veut continuer à comprendre son code. Garder sa structure, pas de refactor, le moins de lignes possible
-- Git : `main` = code de l'utilisateur (premier commit = firmware d'origine), `wave-3ch` = développement en cours
+- Git : `main` = code de l'utilisateur (premier commit = firmware d'origine), `wave-3ch` = développement sur Mega, `esp32-c3` = migration ESP32-C3, rebasée sur `wave-3ch`
 
 ## Faits A3967
 | MS1 | MS2 | Pas |
@@ -46,13 +47,15 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 
 - ENABLE : actif bas (HIGH = sorties coupées)
 - Courant réglable par potentiomètre, 150 à 750 mA/phase
+- Avec la C3 : pont 3/5V (SJ2) soudé, logique en 3,3 V, 550 mA/phase au maximum. Remettre TP1 à la même tension qu'avant la soudure
 - Source : https://www.schmalzhaus.com/EasyDriver/
 
 ## Fonctionnement
-- STEP est généré par l'interruption Timer1 : l'UART, les `print` et `cos()` ne bloquent plus le moteur
+- STEP est généré par l'interruption d'un timer matériel (`stepTimer`, `onStepTimer()`) : l'UART, les `print` et `cos()` ne bloquent plus le moteur
 - `loop()` : lit l'UART, puis toutes les `TICK_MS` (5 ms) appelle `ramp()` et `setMotorSpeed(wave())`
-- `setMotorSpeed(v)` : écrit `TIMER1_FREQ / (2 * v)` dans `TIMER1_TOP` (define de `OCR1A`, 1 tick = 0,5 µs). Sous `SPEED_MIN` (16 pas/s), coupe l'interruption (`TIMER1_IRQ_OFF()`). Timer1 en mode 15 : `OCR1A` est tamponné, donc modifiable en marche. Ne pas passer en mode CTC (non tamponné)
-- Timer1 occupé : pas de PWM sur les broches 11 et 12
+- `setMotorSpeed(v)` : règle l'alarme du timer à `TIMER_FREQ / (2 * v)` (1 tick = 1 µs). Sous `SPEED_MIN` (16 pas/s), `stepOn` passe à faux : le timer tourne, STEP ne bouge plus. Alarme modifiable en marche : si le compteur l'a déjà dépassée, elle se déclenche tout de suite
+- Pas de `randomSeed()` : sans lui, `random()` utilise le générateur matériel de la C3
+- Avertissement `IRAM_ATTR` à la compilation (section `.iram1.1` ignorée) : sans effet, `onStepTimer()` est bien en RAM
 - Vitesse en micro-pas/s. `vitessCible` et `vitessBase` sont signées (négatif = anti-horaire), `wave()` retourne une vitesse toujours positive
 - `ramp()` : rapproche `vitessBase` de `vitessCible` de `RAMP_STEP` (10) par tick, depuis la vitesse actuelle. Ne jamais faire chuter la vitesse d'un coup : ça bloque un moteur lancé. Un changement de sens passe par 0
 - `wave()` : `(1-cos)/2`, baisse la vitesse de `waveAmp` puis remonte, environ 3 s. But : relancer le moteur s'il a décroché. 80 % marche, 20 % ne relance rien
@@ -62,7 +65,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
   - Aléatoire : pause = moyenne x `hasard` (0 à 2). `hasard` est tiré une seule fois, à la fin de chaque vague : `wave()` passe 200 fois par seconde, un tirage à chaque passage lancerait la vague presque tout de suite
   - `c3` : amplitude de la vague, 0 à 100 %
 - Au boot : `motorEnabled = false`, le moteur attend `d`. `s` : arrêt immédiat, puis `d` repart de 0
-- Ouvrir **ou fermer** le port série redémarre la carte, donc arrête le moteur
+- Sur Mega, ouvrir **ou fermer** le port série redémarre la carte. Sur C3 : pas vérifié
 
 ## Audit 2026-12-26
 
@@ -74,7 +77,6 @@ Corrigé :
 Connu, laissé tel quel :
 - Avant Timer1, vitesse réelle un peu trop basse : 800 demandés, environ 780 mesurés à la webcam. À remesurer
 - Le bloc `r` en commentaire appelle `rampUp()`, qui n'existe plus
-- L'en-tête du fichier dit Mega 1280, la carte est une 2560
 
 Refusé par l'utilisateur, ne pas reproposer : couper le courant à l'arrêt (ENABLE), ralentir avant `stop`.
 
@@ -85,7 +87,8 @@ Version avec canaux `c1`/`c2`/`c3`, `ramp()` et Timer1 (`e824f20`), testée par 
 - Beaucoup plus stable, ne saute plus de pas, même à pleine vitesse
 - Si quelqu'un fait sauter le moteur, la vague le relance : garder la vague
 
-Mode aléatoire de `c2` : ni compilé ni testé.
+Mode aléatoire de `c2` : pas testé.
+Version ESP32-C3 : compile (espressif32 9.0.0), jamais testée sur la carte ni sur le moteur. Les tests ci-dessus sont sur Mega.
 
 Cause probable des sauts d'avant : pas en retard (sans interruption) et rampe brutale, avec peu de marge à cause des pales. Part de chacun non mesurée.
 Pas testé : chauffe.

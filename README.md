@@ -1,16 +1,20 @@
 # driver_ventillo
 
-Pilote un moteur NEMA par USB. Mega 2560 + EasyDriver (A3967).
+Pilote un moteur NEMA par USB. ESP32-C3 + EasyDriver (A3967).
 
 ## 🔌 Câblage
 
-| Mega | EasyDriver |
+| C3 | EasyDriver |
 |---|---|
-| 2 | STEP |
-| 3 | DIR |
-| 4 | MS1 |
-| 5 | MS2 |
+| 4 | STEP |
+| 5 | DIR |
+| 6 | MS1 |
+| 7 | MS2 |
 | GND | GND |
+
+Schéma complet : `cablage-esp32-c3.drawio`
+
+⚠️ **Pont 3/5V de l'EasyDriver soudé avant de brancher la C3** : sinon il lui envoie du 5 V.
 
 ⚠️ **Ne jamais débrancher le moteur sous tension** : ça grille le driver.
 
@@ -21,7 +25,7 @@ pio run -t upload
 pio device monitor
 ```
 
-Port : `COM5`. Le moteur est **à l'arrêt** au boot : tape `d`.
+Port : trouvé tout seul, **débranche la Mega avant**. Le moteur est **à l'arrêt** au boot : tape `d`.
 
 ## ⌨️ Commandes
 
@@ -84,5 +88,5 @@ Moteur 200 pas/tour, en `m8` :
 - **Vibre sans tourner** → baisse la vitesse (`c1`), reste en `m8`
 - **Se bloque et ne repart pas** → il faut une vague : `c2 103` et `c3 204`
 - **Chauffe à l'arrêt** → normal, `stop` ne coupe pas le courant
-- **S'arrête quand on ouvre ou ferme le moniteur** → normal, ça redémarre la carte. Retape `d`
+- **S'arrête quand on ouvre ou ferme le moniteur** → la carte a redémarré. Retape `d`
 - **Pas de réponse** → 115200 bauds + touche Entrée

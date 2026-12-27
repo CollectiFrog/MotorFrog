@@ -1,7 +1,7 @@
 /**
  * @file driver_ventillo.ino
  * @brief Pilotage d'un moteur pas-à-pas A3967/EasyDriver.
- * @details Contrôle série et modulation sinusoidale de vitesse pour Arduino Mega 1280.
+ * @details Contrôle série et modulation sinusoidale de vitesse pour ESP32-C3.
  * @author
  * @date
  */
@@ -16,10 +16,10 @@
 /** @name Broches matérielles
  * Broches selon le câblage utilisé.
  *  @{ */
-const int PIN_STEP = 2; ///< Broche STEP du pilote moteur.
-const int PIN_DIR = 3;  ///< Broche de sélection du sens DIR.
-const int PIN_MS1 = 4;  ///< Première broche de réglage des micro-pas.
-const int PIN_MS2 = 5;  ///< Deuxième broche de réglage des micro-pas.
+const int PIN_STEP = 4; ///< Broche STEP du pilote moteur.
+const int PIN_DIR = 5;  ///< Broche de sélection du sens DIR.
+const int PIN_MS1 = 6;  ///< Première broche de réglage des micro-pas.
+const int PIN_MS2 = 7;  ///< Deuxième broche de réglage des micro-pas.
 /** @} */
 
 // ===== RÉGLAGES =====
@@ -30,7 +30,7 @@ const int PIN_MS2 = 5;  ///< Deuxième broche de réglage des micro-pas.
 #define CTRL_LOW_MAX 127        ///< Fin de la moitié basse : horaire (c1) / régulier (c2).
 #define CTRL_MID_MAX 137        ///< Fin de la zone d'arrêt du milieu (au dessus : anti-horaire / aléatoire).
 #define SPEED_MAX 1000          ///< Vitesse maximale en pas/s, pour c1 = 127 ou 255.
-#define SPEED_MIN 16            ///< En dessous, le moteur est à l'arrêt (limite du Timer1).
+#define SPEED_MIN 16            ///< En dessous, le moteur est à l'arrêt.
 #define WAVE_PAUSE_MAX 600000.0 ///< Pause la plus longue entre deux vagues en ms (10 min), pour c2 = 10 ou 138.
 #define WAVE_RANDOM_MIN 3000.0  ///< Pause moyenne la plus courte en aléatoire, en ms, pour c2 = 255.
 /** @} */
@@ -42,12 +42,9 @@ const int PIN_MS2 = 5;  ///< Deuxième broche de réglage des micro-pas.
 #define WAVE_STEP 0.01 ///< Avance de la vague à chaque tick (environ 3 s par vague).
 /** @} */
 
-/** @name Timer1 : compteur 16 bits, de 0 à TIMER1_TOP, puis repart à 0
+/** @name Timer de STEP
  *  @{ */
-#define TIMER1_FREQ 2000000.0                  ///< Fréquence de comptage en Hz : 16 MHz / 8.
-#define TIMER1_TOP OCR1A                       ///< Valeur où le compteur repart à 0 (0 à 65535).
-#define TIMER1_IRQ_ON() (TIMSK1 = bit(OCIE1A)) ///< Interruption à chaque passage par TIMER1_TOP.
-#define TIMER1_IRQ_OFF() (TIMSK1 = 0)          ///< Plus d'interruption, mais le compteur tourne toujours.
+#define TIMER_FREQ 1000000.0 ///< Fréquence de comptage en Hz : 1 tick = 1 µs.
 /** @} */
 
 // ===== ÉTAT ===== 
@@ -58,6 +55,8 @@ float vitessBase = 0;       // Vitesse actuelle sans la vague (négative = anti-
 float wavePause = -1;       // Pause entre deux vagues en ms (-1 = pas de vague)
 bool waveRandom = false;    // Si vrai, wavePause est une moyenne et la pause est tirée au sort
 float waveAmp = 0;          // Amplitude de la vague (0.0 à 1.0)
+hw_timer_t *stepTimer;      // Timer matériel qui génère STEP
+volatile bool stepOn = false; // Faux : le timer tourne, mais STEP ne bouge plus
 
 // ===== FCT MOTEUR =====
 
@@ -72,25 +71,22 @@ void setMicrostepping(int mode)
   microstepFactor = mode;
 }
 
-/** @brief Interruption Timer1 : bascule STEP, quoi que fasse loop(). */
-ISR(TIMER1_COMPA_vect)
+/** @brief Interruption du timer : bascule STEP, quoi que fasse loop(). */
+void IRAM_ATTR onStepTimer()
 {
-  digitalWrite(PIN_STEP, !digitalRead(PIN_STEP));
+  if (stepOn)
+    digitalWrite(PIN_STEP, !digitalRead(PIN_STEP));
 }
 
 /**
- * @brief Règle la vitesse du moteur. Le Timer1 fait le reste.
+ * @brief Règle la vitesse du moteur. Le timer fait le reste.
  * @param v Vitesse en pas/s, toujours positive.
  */
 void setMotorSpeed(float v)
 {
-  if (v < SPEED_MIN)
-  {
-    TIMER1_IRQ_OFF(); // plus de pas
-    return;
-  }
-  TIMER1_TOP = TIMER1_FREQ / (2 * v); // 2 interruptions par pas : STEP monte, puis descend
-  TIMER1_IRQ_ON();
+  stepOn = v >= SPEED_MIN;
+  if (stepOn)
+    timerAlarm(stepTimer, TIMER_FREQ / (2 * v), true, 0); // 2 interruptions par pas : STEP monte, puis descend
 }
 
 // ===== FCT VITESSE =====
@@ -298,14 +294,10 @@ void setup()
   digitalWrite(PIN_STEP, LOW);
   digitalWrite(PIN_DIR, HIGH);
   setMicrostepping(8); // 1/8 par defaut
-  randomSeed(analogRead(A0)); // A0 non branchée : hasard différent à chaque démarrage
 
-  // Timer1 : compte de 0 à TIMER1_TOP
-  TCCR1A = 0;
-  TCCR1B = 0; // pas d'horloge : compteur arrêté
-  TIMER1_TOP = TIMER1_FREQ / (2 * SPEED_MIN);
-  TCCR1A = bit(WGM11) | bit(WGM10);             // mode 15 (repart à 0 après OCR1A), bits 0 et 1
-  TCCR1B = bit(WGM13) | bit(WGM12) | bit(CS11); // mode 15, bits 2 et 3 + horloge / 8
+  // Timer de STEP : setMotorSpeed() règle la durée entre deux interruptions
+  stepTimer = timerBegin(TIMER_FREQ);
+  timerAttachInterrupt(stepTimer, &onStepTimer);
 
   Serial.println(F("=== Controle Moteur A3967 pret ==="));
   Serial.println(F("Commandes : c1 104, c2 103, c3 204, cw, ccw, stop, start, m8, status"));
