@@ -25,7 +25,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 
 ## Projet
 - Firmware Arduino, un seul fichier : `src/driver_ventillo.ino`
-- Carte : ESP32-C3, modèle exact inconnu (profil `esp32-c3-devkitm-1`). Env `esp32-c3`, port détecté automatiquement, `Serial` par l'USB de la puce
+- Carte : ESP32-C3 à USB natif (profil `esp32-c3-devkitm-1`). Env `esp32-c3`, port détecté automatiquement (COM6 le 2026-12-27), `Serial` par l'USB de la puce
 - Le nom du dossier dit Mega 1280 : faux. La version Mega 2560 est sur `wave-3ch`
 - Driver : EasyDriver Geeetech, puce A3967SLBT
 - Broches : STEP=4, DIR=5, MS1=6, MS2=7. GPIO10 réservé au NZR (Pixfrog), pas encore codé. ENABLE, SLP et RST non pilotés par le code
@@ -65,7 +65,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
   - Aléatoire : pause = moyenne x `hasard` (0 à 2). `hasard` est tiré une seule fois, à la fin de chaque vague : `wave()` passe 200 fois par seconde, un tirage à chaque passage lancerait la vague presque tout de suite
   - `c3` : amplitude de la vague, 0 à 100 %
 - Au boot : `motorEnabled = false`, le moteur attend `d`. `s` : arrêt immédiat, puis `d` repart de 0
-- Sur Mega, ouvrir **ou fermer** le port série redémarre la carte. Sur C3 : pas vérifié
+- Ouvrir **ou fermer** le port série peut redémarrer la carte (vu sur Mega et sur C3), donc arrêter le moteur
 
 ## Audit 2026-12-26
 
@@ -88,7 +88,7 @@ Version avec canaux `c1`/`c2`/`c3`, `ramp()` et Timer1 (`e824f20`), testée par 
 - Si quelqu'un fait sauter le moteur, la vague le relance : garder la vague
 
 Mode aléatoire de `c2` : pas testé.
-Version ESP32-C3 : compile (espressif32 9.0.0), jamais testée sur la carte ni sur le moteur. Les tests ci-dessus sont sur Mega.
+Version ESP32-C3 : testée le 2026-12-27 sur la carte avec l'EasyDriver. Commandes, rampe et inversion OK par le port série, rotation confirmée par l'utilisateur. Les tests ci-dessus sont sur Mega.
 
 Cause probable des sauts d'avant : pas en retard (sans interruption) et rampe brutale, avec peu de marge à cause des pales. Part de chacun non mesurée.
 Pas testé : chauffe.
