@@ -51,7 +51,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 ## Fonctionnement
 - STEP est généré par l'interruption Timer1 : l'UART, les `print` et `cos()` ne bloquent plus le moteur
 - `loop()` : lit l'UART, puis toutes les `TICK_MS` (5 ms) appelle `ramp()` et `setMotorSpeed(wave())`
-- `setMotorSpeed(v)` : écrit la demi-période dans `OCR1A` (1 tick = 0,5 µs). Sous `SPEED_MIN` (16 pas/s), coupe l'interruption. Timer1 en mode 15 : `OCR1A` est tamponné, donc modifiable en marche. Ne pas passer en mode CTC (non tamponné)
+- `setMotorSpeed(v)` : écrit `TIMER1_FREQ / (2 * v)` dans `TIMER1_TOP` (define de `OCR1A`, 1 tick = 0,5 µs). Sous `SPEED_MIN` (16 pas/s), coupe l'interruption (`TIMER1_IRQ_OFF()`). Timer1 en mode 15 : `OCR1A` est tamponné, donc modifiable en marche. Ne pas passer en mode CTC (non tamponné)
 - Timer1 occupé : pas de PWM sur les broches 11 et 12
 - Vitesse en micro-pas/s. `vitessCible` et `vitessBase` sont signées (négatif = anti-horaire), `wave()` retourne une vitesse toujours positive
 - `ramp()` : rapproche `vitessBase` de `vitessCible` de `RAMP_STEP` (10) par tick, depuis la vitesse actuelle. Ne jamais faire chuter la vitesse d'un coup : ça bloque un moteur lancé. Un changement de sens passe par 0

@@ -42,6 +42,14 @@ const int PIN_MS2 = 5;  ///< Deuxième broche de réglage des micro-pas.
 #define WAVE_STEP 0.01 ///< Avance de la vague à chaque tick (environ 3 s par vague).
 /** @} */
 
+/** @name Timer1 : compteur 16 bits, de 0 à TIMER1_TOP, puis repart à 0
+ *  @{ */
+#define TIMER1_FREQ 2000000.0                  ///< Fréquence de comptage en Hz : 16 MHz / 8.
+#define TIMER1_TOP OCR1A                       ///< Valeur où le compteur repart à 0 (0 à 65535).
+#define TIMER1_IRQ_ON() (TIMSK1 = bit(OCIE1A)) ///< Interruption à chaque passage par TIMER1_TOP.
+#define TIMER1_IRQ_OFF() (TIMSK1 = 0)          ///< Plus d'interruption, mais le compteur tourne toujours.
+/** @} */
+
 // ===== ÉTAT ===== 
 int microstepFactor = 1;
 bool motorEnabled = false;
@@ -78,11 +86,11 @@ void setMotorSpeed(float v)
 {
   if (v < SPEED_MIN)
   {
-    TIMSK1 = 0; // interruption coupée : plus de pas
+    TIMER1_IRQ_OFF(); // plus de pas
     return;
   }
-  OCR1A = 1000000.0 / v; // demi-période, en ticks de 0,5 µs
-  TIMSK1 = bit(OCIE1A);
+  TIMER1_TOP = TIMER1_FREQ / (2 * v); // 2 interruptions par pas : STEP monte, puis descend
+  TIMER1_IRQ_ON();
 }
 
 // ===== FCT VITESSE =====
@@ -292,12 +300,12 @@ void setup()
   setMicrostepping(8); // 1/8 par defaut
   randomSeed(analogRead(A0)); // A0 non branchée : hasard différent à chaque démarrage
 
-  // Timer1 : compte jusqu'à OCR1A, 1 tick = 0,5 µs
+  // Timer1 : compte de 0 à TIMER1_TOP
   TCCR1A = 0;
-  TCCR1B = 0;
-  OCR1A = 62500;
-  TCCR1A = bit(WGM11) | bit(WGM10);
-  TCCR1B = bit(WGM13) | bit(WGM12) | bit(CS11);
+  TCCR1B = 0; // pas d'horloge : compteur arrêté
+  TIMER1_TOP = TIMER1_FREQ / (2 * SPEED_MIN);
+  TCCR1A = bit(WGM11) | bit(WGM10);             // mode 15 (repart à 0 après OCR1A), bits 0 et 1
+  TCCR1B = bit(WGM13) | bit(WGM12) | bit(CS11); // mode 15, bits 2 et 3 + horloge / 8
 
   Serial.println(F("=== Controle Moteur A3967 pret ==="));
   Serial.println(F("Commandes : c1 104, c2 103, c3 204, cw, ccw, stop, start, m8, status"));
