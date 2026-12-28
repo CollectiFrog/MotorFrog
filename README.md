@@ -1,4 +1,4 @@
-# driver_ventillo
+# MotorFrog
 
 Pilote un moteur NEMA par Pixfrog (NZR) ou par USB. ESP32-C3 + EasyDriver (A3967).
 

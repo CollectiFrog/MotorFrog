@@ -1,5 +1,5 @@
 /**
- * @file driver_ventillo.ino
+ * @file MotorFrog.ino
  * @brief Pilotage d'un moteur pas-à-pas A3967/EasyDriver.
  * @details Contrôle par Pixfrog (NZR) ou port série, et modulation sinusoidale de vitesse pour ESP32-C3.
  */

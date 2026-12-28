@@ -24,7 +24,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 - Finir par un résumé : fait, testé, pas testé
 
 ## Projet
-- Firmware Arduino, un seul fichier : `src/driver_ventillo.ino`
+- Firmware Arduino, un seul fichier : `src/MotorFrog.ino`
 - Carte : ESP32-C3 à USB natif (profil `esp32-c3-devkitm-1`). Env `esp32-c3`, port détecté automatiquement (COM6 le 2026-12-27), `Serial` par l'USB de la puce
 - Le nom du dossier dit Mega 1280 : faux. La version Mega 2560 est sur `wave-3ch`
 - Driver : EasyDriver Geeetech, puce A3967SLBT
