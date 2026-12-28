@@ -17,7 +17,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 
 ### 🤖 Autonome
 - Boucle : modifier → compiler → téléverser → tester par le port série → corriger → recommencer
-- Téléversement permis sans demander. Le moteur est à l'arrêt au boot, mais part seul si Pixfrog envoie `c1`
+- Téléversement permis sans demander. ⚠️ Le moteur fait un tour à chaque boot, donc à chaque téléversement, puis part seul si Pixfrog envoie `c1`
 - Un commit par changement, message clair. Partir d'un git propre, dans une branche dédiée
 - S'arrêter et demander si : câblage à changer, chauffe ou bruit anormal signalé, même échec 3 fois
 - Ce que le port série ne montre pas (rotation, vibration, chaleur) : demander à l'utilisateur, ne pas supposer
@@ -35,7 +35,7 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 - README : français, style TDAH, texte minimal
 - Téléversement : mode Autonome seulement, ou accord explicite
 - **Diff minimal** : l'utilisateur veut continuer à comprendre son code. Garder sa structure, pas de refactor, le moins de lignes possible
-- Git : `main` = code de l'utilisateur (premier commit = firmware d'origine), `wave-3ch` = développement sur Mega, `esp32-c3` = migration ESP32-C3, rebasée sur `wave-3ch`
+- Git : `main` = version de référence, sur ESP32-C3 depuis le 2026-12-28 (premier commit = firmware d'origine), `wave-3ch` = développement sur Mega, `esp32-c3` = migration ESP32-C3, rebasée sur `wave-3ch`
 
 ## Faits A3967
 | MS1 | MS2 | Pas |
@@ -66,8 +66,9 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
   - `c3` : amplitude de la vague, 0 à 100 %
 - `nzrRead()` : appelé à chaque tick. Le RMT reçoit une trame WS2815 de 1 pixel (24 bits, RGB = c1, c2, c3). Une trame qui ne fait pas 24 bits est ignorée. Pixfrog répète sa trame en continu, sans contrôle d'erreur
 - Signal NZR perdu : tout est gardé pendant `NZR_PERDU_MS` (30 s), puis vitesse mini dans le même sens, sans vague. Si `c1` demandait l'arrêt, le ventilo reste arrêté. Choix de l'utilisateur
-- Au boot : `motorEnabled = true` mais `c1 0`, le moteur attend Pixfrog ou `c1` par l'UART. `s` : arrêt immédiat, prioritaire sur Pixfrog, puis `d` repart de 0
-- Ouvrir **ou fermer** le port série peut redémarrer la carte (vu sur Mega et sur C3), donc arrêter le moteur
+- Au boot : `bootTurn()` attend 500 ms puis fait un tour horaire (1595 micro-pas calculés sur 1600, 400 pas/s, 4,2 s, moteur 200 pas/tour en 1/8). Bloquant : UART et Pixfrog ne sont lus qu'après. Demandé par l'utilisateur
+- Ensuite : `motorEnabled = true` mais `c1 0`, le moteur attend Pixfrog ou `c1` par l'UART. `s` : arrêt immédiat, prioritaire sur Pixfrog, puis `d` repart de 0
+- Ouvrir **ou fermer** le port série peut redémarrer la carte (vu sur Mega et sur C3), donc arrêter le moteur et refaire un tour
 
 ## Audit 2026-12-26
 
@@ -91,7 +92,7 @@ Version avec canaux `c1`/`c2`/`c3`, `ramp()` et Timer1 (`e824f20`), testée par 
 
 Mode aléatoire de `c2` : pas testé.
 Version ESP32-C3 : testée le 2026-12-27 sur la carte avec l'EasyDriver. Commandes, rampe et inversion OK par le port série, rotation confirmée par l'utilisateur. Les tests ci-dessus sont sur Mega.
-NZR : compilé et téléversé le 2026-12-27, commandes USB et nouvelles vitesses OK. **Pas testé avec Pixfrog** : ni réception, ni perte de signal.
+NZR : compilé et téléversé le 2026-12-27, commandes USB et nouvelles vitesses OK. Réception de Pixfrog OK le 2026-12-28 (rack → satellite → XLR 2, sortie 8, univers 7) : `NZR: 6867CC` et 823 pas/s lus par USB. **Pas testé** : perte de signal, sens anti-horaire depuis Pixfrog.
 
 Cause probable des sauts d'avant : pas en retard (sans interruption) et rampe brutale, avec peu de marge à cause des pales. Part de chacun non mesurée.
 Pas testé : chauffe.

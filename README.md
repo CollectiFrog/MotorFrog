@@ -30,7 +30,7 @@ pio run -t upload
 pio device monitor
 ```
 
-Port : trouvé tout seul, **débranche la Mega avant**. Le moteur est **à l'arrêt** au boot : il attend Pixfrog, ou `c1 104`.
+Port : trouvé tout seul, **débranche la Mega avant**. ⚠️ Le ventilo **fait un tour** à chaque démarrage (après 0,5 s, pendant 4,2 s, rien ne l'arrête sauf couper le 12 V), puis attend Pixfrog, ou `c1 104`.
 
 ## ⌨️ Commandes
 
@@ -83,7 +83,7 @@ Sortie : WS2815, ordre **RGB**, 1 pixel, gamma ×10 = 10, master à 100 %.
 
 `c3` : profondeur de la vague, 0 = 0 %, 204 = 80 %, 255 = 100 %.
 
-Au démarrage : `c1 0` (arrêt), `c2 103`, `c3 204`.
+Au démarrage : un tour, puis `c1 0` (arrêt), `c2 103`, `c3 204`.
 
 ## 🌊 Vague
 
@@ -107,5 +107,5 @@ Moteur 200 pas/tour, en `m8` :
 - **Vibre sans tourner** → baisse la vitesse (`c1`), reste en `m8`
 - **Se bloque et ne repart pas** → il faut une vague : `c2 103` et `c3 204`
 - **Chauffe à l'arrêt** → normal, `stop` ne coupe pas le courant
-- **S'arrête quand on ouvre ou ferme le moniteur** → la carte a redémarré. Retape `c1 104`
+- **S'arrête ou fait un tour quand on ouvre ou ferme le moniteur** → la carte a redémarré. Retape `c1 104`
 - **Pas de réponse** → 115200 bauds + touche Entrée

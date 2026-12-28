@@ -1,14 +1,11 @@
 /**
  * @file driver_ventillo.ino
  * @brief Pilotage d'un moteur pas-à-pas A3967/EasyDriver.
- * @details Contrôle série et modulation sinusoidale de vitesse pour ESP32-C3.
- * @author
- * @date
+ * @details Contrôle par Pixfrog (NZR) ou port série, et modulation sinusoidale de vitesse pour ESP32-C3.
  */
 
 // ===== INCLUDES =====
 
-#include <limits.h>
 #include <math.h>
 
 // ===== BROCHES =====
@@ -291,7 +288,7 @@ void handleCommand(String cmd)
   {
     motorEnabled = false;
     vitessBase = 0; // on repartira de 0
-    digitalWrite(PIN_STEP, LOW);
+    stepOn = false; // plus aucun pas, tout de suite
     Serial.println(F("OK -> Moteur arrete"));
   }
   else if (cmd == "start" || cmd == "d")
@@ -333,6 +330,21 @@ void handleCommand(String cmd)
 
 // ===== FCT SETUP / LOOP =====
 
+/** @brief Fait un tour au démarrage (environ 1600 micro-pas, en 1/8). */
+void bootTurn()
+{
+  delay(500); // attend un peu après la mise sous tension
+  vitessCible = 400;
+  for (int t = 0; t < 4200; t += TICK_MS)
+  {
+    if (t >= 4000)
+      vitessCible = 0; // les 0,2 s restantes servent à ralentir
+    ramp();
+    setMotorSpeed(vitessBase);
+    delay(TICK_MS);
+  }
+}
+
 /** @brief Initialise la communication série, les broches et le pilote moteur. */
 void setup()
 {
@@ -365,6 +377,7 @@ void setup()
   setChannel(2, 103); // une vague toutes les 5 s, régulière
   setChannel(3, 204); // amplitude 80 %
   printStatus();
+  bootTurn();
 }
 
 /**
