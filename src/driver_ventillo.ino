@@ -25,10 +25,10 @@ const int PIN_NZR = 10; ///< Entrée NZR venant de Pixfrog.
 /** @name Réglages des canaux c1, c2, c3 (0 à 255)
  *  @{ */
 #define CTRL_OFF_MAX 9          ///< 0 à 9 : arrêt (c1) / pas de vague (c2).
-#define CTRL_LOW_MAX 127        ///< Fin de la moitié basse : horaire (c1) / régulier (c2).
-#define CTRL_MID_MAX 137        ///< Fin de la zone d'arrêt du milieu (au dessus : anti-horaire / aléatoire).
-#define SPEED_MAX 1000          ///< Vitesse maximale en pas/s, pour c1 = 127 ou 255.
-#define SPEED_MIN 100           ///< Vitesse minimale en pas/s, pour c1 = 10 ou 138. En dessous : arrêt.
+#define CTRL_LOW_MAX 127        ///< Fin de la moitié basse : anti-horaire (c1) / régulier (c2).
+#define CTRL_MID_MAX 137        ///< Fin de la zone d'arrêt du milieu (au dessus : horaire / aléatoire).
+#define SPEED_MAX 1000          ///< Vitesse maximale en pas/s, pour c1 = 10 ou 255.
+#define SPEED_MIN 100           ///< Vitesse minimale en pas/s, pour c1 = 127 ou 138. En dessous : arrêt.
 #define WAVE_PAUSE_MAX 600000.0 ///< Pause la plus longue entre deux vagues en ms (10 min), pour c2 = 10 ou 138.
 #define WAVE_RANDOM_MIN 3000.0  ///< Pause moyenne la plus courte en aléatoire, en ms, pour c2 = 255.
 /** @} */
@@ -156,10 +156,10 @@ int ctrlToSpeed(int x)
   if (x <= CTRL_OFF_MAX)
     return 0;
   if (x <= CTRL_LOW_MAX)
-    return map(x, CTRL_OFF_MAX + 1, CTRL_LOW_MAX, SPEED_MIN, SPEED_MAX);
+    return map(x, CTRL_OFF_MAX + 1, CTRL_LOW_MAX, -SPEED_MAX, -SPEED_MIN);
   if (x <= CTRL_MID_MAX)
     return 0;
-  return map(x, CTRL_MID_MAX + 1, 255, -SPEED_MIN, -SPEED_MAX);
+  return map(x, CTRL_MID_MAX + 1, 255, SPEED_MIN, SPEED_MAX);
 }
 
 /**
@@ -239,7 +239,7 @@ void nzrRead()
   if (lastNzr > 0 && millis() - lastNzr > NZR_PERDU_MS)
   {
     if (vitessCible != 0)                       // un ventilo arrêté reste arrêté
-      setChannel(1, vitessCible > 0 ? 10 : 138); // vitesse mini, même sens
+      setChannel(1, vitessCible > 0 ? 138 : 127); // vitesse mini, même sens
     setChannel(2, 0);                           // pas de vague
     setChannel(3, 0);
     lastNzr = 0;
@@ -370,7 +370,7 @@ void setup()
   nzrListen();
 
   Serial.println(F("=== Controle Moteur A3967 pret ==="));
-  Serial.println(F("Commandes : c1 104, c2 103, c3 204, cw, ccw, stop, start, m8, status"));
+  Serial.println(F("Commandes : c1 232, c2 103, c3 204, cw, ccw, stop, start, m8, status"));
 
   // Valeurs au démarrage, avant la première trame
   setChannel(1, 0);   // arrêt

@@ -59,13 +59,13 @@ Contexte pour agents IA. À mettre à jour à chaque changement de comportement.
 - Vitesse en micro-pas/s. `vitessCible` et `vitessBase` sont signées (négatif = anti-horaire), `wave()` retourne une vitesse toujours positive
 - `ramp()` : rapproche `vitessBase` de `vitessCible` de `RAMP_STEP` (10) par tick, depuis la vitesse actuelle. Ne jamais faire chuter la vitesse d'un coup : ça bloque un moteur lancé. Un changement de sens passe par 0
 - `wave()` : `(1-cos)/2`, baisse la vitesse de `waveAmp` puis remonte, environ 3 s. But : relancer le moteur s'il a décroché. 80 % marche, 20 % ne relance rien
-- `setChannel(n, x)` : applique un canal de 0 à 255. Appelé par l'UART (`c1 104`) et par `nzrRead()`
-  - `c1` : 0-9 arrêt, 10-127 horaire, 128-137 arrêt, 138-255 anti-horaire. 10 et 138 = `SPEED_MIN`, 127 et 255 = `SPEED_MAX`. 0 = arrêt à cause du blackout DMX
+- `setChannel(n, x)` : applique un canal de 0 à 255. Appelé par l'UART (`c1 232`) et par `nzrRead()`
+  - `c1` : 0-9 arrêt, 10-127 anti-horaire (rapide → lent), 128-137 arrêt, 138-255 horaire (lent → rapide). 10 et 255 = `SPEED_MAX`, 127 et 138 = `SPEED_MIN`. 0 = arrêt à cause du blackout DMX. Échelle choisie par l'utilisateur le 2026-12-28 (avant : 10-127 horaire, 138-255 anti-horaire, lent → rapide). Un fondu entre 0 et 128 passe par la pleine vitesse anti-horaire : pour un arrêt en scène, 132
   - `c2` : 0-9 pas de vague, 10-127 régulier (pause de 10 min → non-stop), 128-137 pas de vague, 138-255 aléatoire (pause moyenne de 10 min → 3 s). Courbe au cube
   - Aléatoire : pause = moyenne x `hasard` (0 à 2). `hasard` est tiré une seule fois, à la fin de chaque vague : `wave()` passe 200 fois par seconde, un tirage à chaque passage lancerait la vague presque tout de suite
   - `c3` : amplitude de la vague, 0 à 100 %
 - `nzrRead()` : appelé à chaque tick. Le RMT reçoit une trame WS2815 de 1 pixel (24 bits, RGB = c1, c2, c3). Une trame qui ne fait pas 24 bits est ignorée. Pixfrog répète sa trame en continu, sans contrôle d'erreur
-- Signal NZR perdu : tout est gardé pendant `NZR_PERDU_MS` (30 s), puis vitesse mini dans le même sens, sans vague. Si `c1` demandait l'arrêt, le ventilo reste arrêté. Choix de l'utilisateur
+- Signal NZR perdu : tout est gardé pendant `NZR_PERDU_MS` (30 s), puis vitesse mini dans le même sens (`c1` 138 ou 127), sans vague. Si `c1` demandait l'arrêt, le ventilo reste arrêté. Choix de l'utilisateur
 - Au boot : `bootTurn()` attend 500 ms puis fait un tour horaire (1595 micro-pas calculés sur 1600, 400 pas/s, 4,2 s, moteur 200 pas/tour en 1/8). Bloquant : UART et Pixfrog ne sont lus qu'après. Demandé par l'utilisateur
 - Ensuite : `motorEnabled = true` mais `c1 0`, le moteur attend Pixfrog ou `c1` par l'UART. `s` : arrêt immédiat, prioritaire sur Pixfrog, puis `d` repart de 0
 - Ouvrir **ou fermer** le port série peut redémarrer la carte (vu sur Mega et sur C3), donc arrêter le moteur et refaire un tour
@@ -92,7 +92,7 @@ Version avec canaux `c1`/`c2`/`c3`, `ramp()` et Timer1 (`e824f20`), testée par 
 
 Mode aléatoire de `c2` : pas testé.
 Version ESP32-C3 : testée le 2026-12-27 sur la carte avec l'EasyDriver. Commandes, rampe et inversion OK par le port série, rotation confirmée par l'utilisateur. Les tests ci-dessus sont sur Mega.
-NZR : compilé et téléversé le 2026-12-27, commandes USB et nouvelles vitesses OK. Réception de Pixfrog OK le 2026-12-28 (rack → satellite → XLR 2, sortie 8, univers 7) : `NZR: 6867CC` et 823 pas/s lus par USB. **Pas testé** : perte de signal, sens anti-horaire depuis Pixfrog.
+NZR : compilé et téléversé le 2026-12-27, commandes USB et nouvelles vitesses OK. Réception de Pixfrog OK le 2026-12-28 (rack → satellite → XLR 2, sortie 8, univers 7) : `NZR: 6867CC` et 823 pas/s lus par USB (ancienne échelle de `c1`). **Pas testé** : perte de signal, sens anti-horaire depuis Pixfrog. Nouvelle échelle de `c1` (2026-12-28) : compilée, **pas encore téléversée ni testée**.
 
 Cause probable des sauts d'avant : pas en retard (sans interruption) et rampe brutale, avec peu de marge à cause des pales. Part de chacun non mesurée.
 Pas testé : chauffe.

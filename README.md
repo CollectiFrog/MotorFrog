@@ -30,14 +30,14 @@ pio run -t upload
 pio device monitor
 ```
 
-Port : trouvé tout seul, **débranche la Mega avant**. ⚠️ Le ventilo **fait un tour** à chaque démarrage (après 0,5 s, pendant 4,2 s, rien ne l'arrête sauf couper le 12 V), puis attend Pixfrog, ou `c1 104`.
+Port : trouvé tout seul, **débranche la Mega avant**. ⚠️ Le ventilo **fait un tour** à chaque démarrage (après 0,5 s, pendant 4,2 s, rien ne l'arrête sauf couper le 12 V), puis attend Pixfrog, ou `c1 232`.
 
 ## ⌨️ Commandes
 
 | Tape | Effet |
 |---|---|
 | `d` / `s` | marche / arrêt (ou `start` / `stop`) |
-| `c1 104` | vitesse et sens |
+| `c1 232` | vitesse et sens |
 | `c2 103` | pause entre deux vagues |
 | `c3 204` | profondeur de la vague |
 | `cw` / `ccw` | change le sens, garde la vitesse |
@@ -56,16 +56,18 @@ Sortie : WS2815, ordre **RGB**, 1 pixel, gamma ×10 = 10, master à 100 %.
 
 - Pixfrog écrase ce que tu tapes en USB, sauf `s` et `d`
 - **Signal perdu** : rien ne change pendant 30 s, puis vitesse mini sans vague, même sens. Un ventilo arrêté reste arrêté
-- `?` affiche la dernière trame reçue : `NZR: 6867CC` = `c1 104`, `c2 103`, `c3 204`
+- `?` affiche la dernière trame reçue : `NZR: E867CC` = `c1 232`, `c2 103`, `c3 204`
 
 ## 🎚️ Canaux (0 à 255)
 
 | `c1` | Vitesse |
 |---|---|
 | 0 à 9 | arrêt |
-| 10 à 127 | horaire, lent → rapide |
+| 10 à 127 | anti-horaire, **rapide → lent** |
 | 128 à 137 | arrêt |
-| 138 à 255 | anti-horaire, lent → rapide |
+| 138 à 255 | horaire, lent → rapide |
+
+⚠️ `c1 10` = **à fond à l'envers**. Pour un arrêt sans surprise (fondus) : `c1 132`.
 
 | `c2` | Vagues |
 |---|---|
@@ -97,15 +99,15 @@ Moteur 200 pas/tour, en `m8` :
 
 | Horaire | Anti-horaire | pas/s | tr/min |
 |---|---|---|---|
-| `c1 10` | `c1 138` | 100 (mini) | 3,75 |
-| `c1 62` | `c1 190` | 500 | 19 |
-| `c1 101` | `c1 229` | 800 | 30 |
-| `c1 127` | `c1 255` | 1000 | 37,5 |
+| `c1 138` | `c1 127` | 100 (mini) | 3,75 |
+| `c1 190` | `c1 75` | 500 | 19 |
+| `c1 229` | `c1 36` | 800 | 30 |
+| `c1 255` | `c1 10` | 1000 | 37,5 |
 
 ## 🆘 Souci ?
 
 - **Vibre sans tourner** → baisse la vitesse (`c1`), reste en `m8`
 - **Se bloque et ne repart pas** → il faut une vague : `c2 103` et `c3 204`
 - **Chauffe à l'arrêt** → normal, `stop` ne coupe pas le courant
-- **S'arrête ou fait un tour quand on ouvre ou ferme le moniteur** → la carte a redémarré. Retape `c1 104`
+- **S'arrête ou fait un tour quand on ouvre ou ferme le moniteur** → la carte a redémarré. Retape `c1 232`
 - **Pas de réponse** → 115200 bauds + touche Entrée
